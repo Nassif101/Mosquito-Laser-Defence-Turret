@@ -44,10 +44,10 @@ def test_a_near_miss_does_not_look_like_the_limit(tmp_path):
 
 
 def test_report_covers_the_fine_stage(tmp_path):
-    assert main(["--tests", "T3", "--fine", "active", "--out", str(tmp_path)]) == 0
+    assert main(["--tests", "T2", "--fine", "active", "--out", str(tmp_path)]) == 0
     summary = (tmp_path / "summary.md").read_text()
     assert "Fine stage: **active**" in summary and "Fine travel used" in summary
-    assert (tmp_path / "t3.png").exists()
+    assert (tmp_path / "t2.png").exists()
 
 
 STAGES = ("locked", "active")
@@ -68,8 +68,8 @@ def made_up(test: str) -> list[Result]:
             for stage in STAGES
             for axis in ("pan", "tilt")
             for change, measured in (
-                ("Cogging 0", {"jitter_deg": 0.01}),
-                ("Harsh mix", {"jitter_deg": 0.05}),
+                ("Cogging 0", {"jitter_deg": 0.01, "error_deg": 0.05, "cases_passed": "9 of 9"}),
+                ("Harsh mix", {"jitter_deg": 0.05, "error_deg": 4.0, "cases_passed": "2 of 9"}),
                 ("Cogging limit", {"cogging_limit_mnm": 9.5 if stage == "locked" else None}),
             )
         ]
@@ -104,3 +104,9 @@ def test_a_cogging_limit_that_was_never_reached_says_so(tmp_path):
 
 def test_everything_can_be_run():
     assert list(_tests(load_params(), False)) == ["T1", "T2", "T3", "T4", "T5", "T6", "T7"]
+
+
+def test_variation_chart_works_without_the_fine_stage(tmp_path):
+    locked = [r for r in made_up("T6") if r.case["fine_stage"] == "locked"]
+    _tests(load_params(), True)["T6"].plot(tmp_path / "chart.png", locked)
+    assert (tmp_path / "chart.png").stat().st_size > 5000

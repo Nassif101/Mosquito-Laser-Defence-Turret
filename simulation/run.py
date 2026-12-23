@@ -1,6 +1,7 @@
 """Runs one commanded motion on the simulated turret and records the result."""
 
 import math
+from collections import deque
 from dataclasses import dataclass
 
 import mujoco
@@ -79,8 +80,8 @@ class Trace:
     def jitter_deg(self) -> float:
         return jitter_deg(self.time_s, self.sideways_deg, self.up_deg)
 
-    def max_error_deg(self) -> float:
-        return float(np.hypot(self.sideways_deg, self.up_deg).max())
+    def max_error_deg(self, after_s: float = 0.0) -> float:
+        return float(np.hypot(self.sideways_deg, self.up_deg)[self.time_s > after_s].max())
 
     def fine_travel_deg(self) -> float:
         """Furthest either fine axis moved from its centre. Zero when locked."""
@@ -129,21 +130,27 @@ def run(
         rocking_axis[1 if shake.kind == "pitch" else 0] = 1
         mujoco.mj_forward(model, data)
 
+    delay_steps = round(params.control_delay_s / PHYSICS_STEP_S)
+    on_the_way = deque()  # (step it arrives, torques), for controllers with a delay
     torque = np.zeros(joints)
     samples = []
     for step in range(round(duration_s / PHYSICS_STEP_S)):
         if step % STEPS_PER_CONTROL == 0:
             command = motion(step * PHYSICS_STEP_S)
             pan, tilt = (encoder.read(angle) for encoder, angle in zip(encoders, data.qpos))
-            torque[0] = controllers[0].step(command.pan, command.pan_rate, pan)
-            torque[1] = controllers[1].step(command.tilt, command.tilt_rate, tilt)
+            wanted = np.zeros(joints)
+            wanted[0] = controllers[0].step(command.pan, command.pan_rate, pan)
+            wanted[1] = controllers[1].step(command.tilt, command.tilt_rate, tilt)
             if not fine_locked:
                 yaw, pitch = (s.read(angle) for s, angle in zip(fine_sensors, data.qpos[2:]))
                 # What the main motors miss. Pan counts for less as the camera looks up.
                 yaw_error = (command.pan - pan) * math.cos(tilt) - yaw
                 pitch_error = (command.tilt - tilt) - pitch
-                torque[2] = fine_controllers[0].step(0.0, 0.0, -yaw_error)
-                torque[3] = fine_controllers[1].step(0.0, 0.0, -pitch_error)
+                wanted[2] = fine_controllers[0].step(0.0, 0.0, -yaw_error)
+                wanted[3] = fine_controllers[1].step(0.0, 0.0, -pitch_error)
+            on_the_way.append((step + delay_steps, wanted))
+        while on_the_way and on_the_way[0][0] <= step:
+            torque = on_the_way.popleft()[1]
 
         for i in range(joints):
             data.qfrc_applied[i] = torque[i] + drags[i].step(data.qvel[i], PHYSICS_STEP_S)

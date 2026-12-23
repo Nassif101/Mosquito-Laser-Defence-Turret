@@ -18,7 +18,7 @@ def test_t2_passes_on_both_axes():
 def test_t3_fails_when_the_fine_stage_hits_its_stop():
     """The stop must fail the test even where the pointing error alone would pass."""
     tight = PARAMS.with_changes(fine_range_deg=[-0.02, 0.02], dart_error_limit_deg=10)
-    hardest = [r for r in t3_darts(tight, fine_locked=False) if r.case["accel_dps2"] == 2000]
+    hardest = [r for r in t3_darts(tight, fine_locked=False, seeds=(1,)) if r.case["accel_dps2"] == 2000]
     assert [r.passed for r in hardest] == [False] * 4
 
 

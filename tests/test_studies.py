@@ -1,6 +1,6 @@
 import pytest
 
-from evaluation.studies import _crossing, t5_vibration, t6_variation, t7_stage_comparison
+from evaluation.studies import _crossing, changes, t5_vibration, t6_variation, t7_stage_comparison
 from models.common.params import load_params
 
 PARAMS = load_params()
@@ -13,7 +13,8 @@ def vibration():
 
 @pytest.fixture(scope="module")
 def variation():
-    return t6_variation(PARAMS)
+    cogging_only = {name: p for name, p in changes(PARAMS).items() if name.startswith("Cogging")}
+    return t6_variation(PARAMS, tried=cogging_only)
 
 
 @pytest.fixture(scope="module")
@@ -60,13 +61,30 @@ def test_t6_finds_cogging_limit(variation):
     assert limits["pan", "active"] is None and limits["tilt", "active"] is None
 
 
-def test_t6_covers_every_change(variation):
-    tried = [r.case["change"] for r in pick(variation, axis="pan", fine_stage="locked")]
-    assert tried == [
+def test_t6_covers_every_change():
+    assert list(changes(PARAMS)) == [
         "Cogging 0", "Cogging 3", "Cogging 5", "Cogging 10", "Cogging 20",
         "Fine cable drag 0", "Fine cable drag 2", "Friction x0.5", "Friction x3",
-        "Payload 400 g", "Harsh mix", "Cogging limit",
+        "Payload 400 g", "Harsh mix",
+        "Control delay 1.2 ms", "Control delay 2 ms", "Control delay 3.2 ms",
+        "Encoder error 0", "Encoder error 16 waves",
     ]  # fmt: skip
+
+
+def test_t6_scores_the_sweeps_and_darts(variation):
+    (rough,) = pick(variation, axis="tilt", fine_stage="locked", change="Cogging 20")
+    (smooth,) = pick(variation, axis="tilt", fine_stage="active", change="Cogging 0")
+    assert rough.measured["cases_passed"].endswith("of 9") and smooth.measured["cases_passed"].endswith("of 9")
+    assert int(rough.measured["cases_passed"].split()[0]) < int(smooth.measured["cases_passed"].split()[0])
+    assert 0 < smooth.measured["error_deg"] < 0.2
+
+
+def test_t6_shows_when_the_fine_stage_hits_its_stop():
+    """Jitter alone can still look fine there."""
+    tight = PARAMS.with_changes(fine_range_deg=[-0.02, 0.02], dart_error_limit_deg=100, sweep_error_limit_deg=100)
+    results = t6_variation(tight, stages=("active",), tried={"As designed": tight})
+    (tilt,) = pick(results, axis="tilt", change="As designed")
+    assert not tilt.measured["cases_passed"].startswith("9 of")
 
 
 def test_t7_covers_all_combinations(comparison):

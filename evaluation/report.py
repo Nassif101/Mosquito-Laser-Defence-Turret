@@ -16,7 +16,7 @@ from evaluation import plots
 from evaluation.mechanics import Result, t1_starting_friction, t2_slow_sweeps, t3_darts, t4_imbalance
 from evaluation.studies import t5_vibration, t6_variation, t7_stage_comparison
 from evaluation.wording import COLUMNS, show, unit
-from models.common.params import DEFAULT_PATH, TurretParams, load_params
+from models.common.params import DEFAULT_PATH, TurretParams, load_params, unit_of
 
 
 @dataclass(frozen=True)
@@ -34,7 +34,7 @@ def _tests(params: TurretParams, fine_locked: bool) -> dict[str, _Test]:
         return _Test(execute, title, plot, f"Limit for {name}: {limit:g}{unit(measure)}.")
 
     jitter, error = params.jitter_limit_deg, params.dart_error_limit_deg
-    vibration, variation = "Shaking the mount while holding still", "Slow sweeps with one value changed"
+    vibration, variation = "Shaking the mount while holding still", "Sweeps and darts with one value changed"
     comparison = "Is the fine stage worth it?"
     return {
         "T1": judged(
@@ -50,16 +50,16 @@ def _tests(params: TurretParams, fine_locked: bool) -> dict[str, _Test]:
             "Compares both states of the fine stage. The chart shows rocking only.",
         ),
         "T6": _Test(
-            partial(t6_variation, params),
+            partial(t6_variation, params, stages=("locked",) if fine_locked else ("locked", "active")),
             variation,
-            partial(plots.variation, title=variation, limit=jitter),
-            "Compares both states of the fine stage. Cogging and cable drag are in mN·m.",
+            partial(plots.variation, title=variation, jitter_limit=jitter, error_limit=error),
+            "Cogging and cable drag are in mN·m. Each row covers three sweeps, and darts from one start angle.",
         ),
         "T7": _Test(
             partial(t7_stage_comparison, params),
             comparison,
             partial(plots.comparison, title=comparison, jitter_limit=jitter, error_limit=error),
-            "Each row is the worst of six sweeps and fourteen darts.",
+            "Each row is the worst of six sweeps and fourteen darts, from one start angle on each axis.",
         ),
     }
 
@@ -67,7 +67,7 @@ def _tests(params: TurretParams, fine_locked: bool) -> dict[str, _Test]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run the turret's mechanics tests.")
     parser.add_argument("--tests", default="T1,T2,T3,T4,T5,T6,T7", help="comma-separated, such as T1,T2")
-    parser.add_argument("--fine", choices=["locked", "active"], default="active", help="fine stage in T2 to T4")
+    parser.add_argument("--fine", choices=["locked", "active"], default="active", help="fine stage in T2 to T4, and whether T6 includes it")
     parser.add_argument("--params", type=Path, default=DEFAULT_PATH, help="parameter file to test")
     parser.add_argument("--out", type=Path, required=True, help="folder for the results")
     options = parser.parse_args(argv)
@@ -88,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
     _write_csv(options.out / "results.csv", [r for group in results.values() for r in group])
     _write_summary(options.out / "summary.md", results, available, options.fine)
     values = {name: list(v) if isinstance(v, tuple) else v for name, v in asdict(params).items()}
-    snapshot = {name: {"value": value} for name, value in values.items()}
+    snapshot = {name: {"value": value, "unit": unit_of(name)} for name, value in values.items()}
     (options.out / "parameters.yaml").write_text(yaml.safe_dump(snapshot, sort_keys=False))
     print(f"Results are in {options.out}")
     return 0  # a requirement that is not met is a result, not a crash

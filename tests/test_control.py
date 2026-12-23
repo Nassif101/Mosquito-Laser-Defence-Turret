@@ -47,3 +47,11 @@ def test_pid_follows_a_moving_target():
         rate += pid.step(target, 0.5, angle) / inertia * dt
         angle += rate * dt
     assert angle == pytest.approx(0.5 * 5000 * dt, abs=1e-5)
+
+
+def test_pid_does_not_wind_up_while_the_motor_is_at_its_limit():
+    """A second of being held back must not be paid for with a second of overshoot."""
+    pid = Pid(inertia=1e-3, bandwidth_hz=30, torque_limit=0.06, filter_hz=100, dt=4e-4)
+    for _ in range(2500):
+        assert pid.step(1.0, 0.0, 0.0) == 0.06
+    assert pid.step(0.0, 0.0, 0.0) == pytest.approx(0, abs=1e-3)

@@ -5,14 +5,14 @@
 # --- Payload: camera, lens and low-power pointer
 payload_mass_kg:        {value: 0.2, unit: kg, basis: ASSUMED until a camera and lens are chosen}
 payload_size_m:         {value: [0.10, 0.05, 0.05], unit: m, basis: "ASSUMED. Along the view, across, up"}
-payload_offset_m:       {value: [0.0, 0.0, 0.0], unit: m, basis: Perfect balance. Tests add an offset}
+payload_offset_m:       {value: [0.0, 0.0, 0.0], unit: m, basis: Perfect balance. Tests add the allowed error below}
 
 # --- Moving parts
 ring_mass_kg:           {value: 0.06, unit: kg, basis: Rough estimate, magnets included}
 ring_inertia:           {value: 0.6e-4, unit: kg m^2, basis: From the estimated mass}
 cradle_mass_kg:         {value: 0.10, unit: kg, basis: Rough estimate, coils included}
 cradle_inertia:         {value: 3.4e-4, unit: kg m^2, basis: From the estimated mass}
-cradle_offset_m:        {value: [0.0, 0.0, 0.0], unit: m, basis: Perfect balance. Tests add an offset}
+cradle_offset_m:        {value: [0.0, 0.0, 0.0], unit: m, basis: Perfect balance. Tests add the allowed error below}
 fork_mass_kg:           {value: 0.19, unit: kg, basis: "Rough estimate: fork 0.12, tilt motor 0.07"}
 fork_inertia:           {value: 1.1e-3, unit: kg m^2, basis: From the estimated masses}
 
@@ -29,10 +29,11 @@ flexure_damping_ratio:  {value: 0.02, unit: fraction of critical, basis: ASSUMED
 
 # --- Motors, coils and controllers
 coarse_torque_limit_nm: {value: 0.060, unit: N m, basis: Low end of listed ratings for a typical gimbal motor}
-fine_torque_limit_nm:   {value: 0.020, unit: N m, basis: Covers the fastest dart}
+fine_torque_limit_nm:   {value: 0.020, unit: N m, basis: ASSUMED. The hardest darts use all of it}
 coarse_bandwidth_hz:    {value: 20, unit: Hz, basis: ASSUMED}
 fine_bandwidth_hz:      {value: 30, unit: Hz, basis: ASSUMED}
 velocity_filter_hz:     {value: 100, unit: Hz, basis: "ASSUMED. At 200, sensor noise made the motors buzz"}
+control_delay_s:        {value: 0, unit: s, basis: ASSUMED none. Test T6 shows what a delay costs}
 cogging_nm:             {value: 5.0e-3, unit: N m, basis: ASSUMED. No published figure found}
 cogging_cycles:         {value: 264, unit: cycles per turn, basis: "Motor with 24 slots and 22 poles"}
 
@@ -53,6 +54,7 @@ fine_sensor_noise_deg:  {value: 0.002, unit: deg rms, basis: ASSUMED}
 jitter_limit_deg:       {value: 0.03, unit: deg, basis: Requirement R7}
 friction_limit_nm:      {value: 0.5e-3, unit: N m, basis: Requirement R8}
 dart_error_limit_deg:   {value: 0.1, unit: deg, basis: Test T3}
+sweep_error_limit_deg:  {value: 0.2, unit: deg, basis: Catches an axis that is stuck or falls behind. Leaves room for encoder error}
 heavy_payload_mass_kg:  {value: 0.4, unit: kg, basis: Requirement R1}
 payload_balance_m:      {value: 0.2e-3, unit: m, basis: Requirement R9. Allowed distance from the fine axes}
 cradle_balance_m:       {value: 0.5e-3, unit: m, basis: Requirement R9. Allowed distance from the tilt axis}

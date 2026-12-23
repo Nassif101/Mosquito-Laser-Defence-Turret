@@ -35,10 +35,10 @@ class Pid:
             self.rate += self.smoothing * (change - self.rate)
         self.previous = measured
         error = target - measured
-        self.total_error += error * self.dt
-        torque = (
-            self.kp * error
-            + self.kd * (target_rate - self.rate)
-            + self.ki * self.total_error
-        )
-        return max(-self.torque_limit, min(self.torque_limit, torque))
+        total_error = self.total_error + error * self.dt
+        torque = self.kp * error + self.kd * (target_rate - self.rate) + self.ki * total_error
+        limited = max(-self.torque_limit, min(self.torque_limit, torque))
+        # At the limit, do not pile up error: it would be paid back later as overshoot.
+        if limited == torque or error * torque < 0:
+            self.total_error = total_error
+        return limited

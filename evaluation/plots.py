@@ -6,6 +6,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.ticker import LogLocator
 
 from evaluation.mechanics import Result
 from evaluation.wording import COLUMNS, label, show, unit
@@ -62,14 +63,18 @@ def response(path: Path, results: list[Result], title: str) -> None:
     _save(fig, path)
 
 
-def variation(path: Path, results: list[Result], title: str, limit: float) -> None:
-    """Jitter after each change, with and without the fine stage."""
+def variation(path: Path, results: list[Result], title: str, jitter_limit: float, error_limit: float) -> None:
+    """Jitter and dart error after each change, for each stage that was tested."""
     shown = [r for r in results if "jitter_deg" in r.measured]
     rows = list(dict.fromkeys(r.case["change"] for r in shown))
     panels = [
-        (f"{axis.capitalize()} jitter (°)", limit, {
-            (r.case["change"], r.case["fine_stage"]): r.measured["jitter_deg"] for r in shown if r.case["axis"] == axis
+        (f"{axis.capitalize()} {name}", limit, {
+            (r.case["change"], r.case["fine_stage"]): r.measured[measure] for r in shown if r.case["axis"] == axis
         })
+        for name, measure, limit in (
+            ("jitter in slow sweeps (°)", "jitter_deg", jitter_limit),
+            ("error in the worst dart (°)", "error_deg", error_limit),
+        )
         for axis in ("pan", "tilt")
     ]  # fmt: skip
     _dots(path, title, rows, panels, columns=2)
@@ -95,22 +100,32 @@ def comparison(path: Path, results: list[Result], title: str, jitter_limit: floa
 
 
 def _dots(path: Path, title: str, rows: list[str], panels: list[tuple], columns: int) -> None:
-    """One line per row, with a dot for each stage and a bar joining them."""
+    """One line per row, with a dot for each stage and a bar joining them.
+
+    The scale is logarithmic, because a turret out of control is off by degrees.
+    """
+    stages = [stage for stage in STAGE_COLORS if any(found == stage for _, found in panels[0][2])]
     lines = len(panels) // columns
     size = (10, 0.7 + lines * (1.1 + 0.32 * len(rows)))
     fig, axes = plt.subplots(lines, columns, figsize=size, dpi=160, layout="constrained", sharey=True, squeeze=False)
     for ax, (name, limit, values) in zip(axes.flat, panels, strict=True):
         for i, row in enumerate(rows):
-            pair = [values[row, stage] for stage in STAGE_COLORS]
-            ax.plot(pair, [i, i], color=AXIS, linewidth=2, zorder=2)
-        for stage, color in STAGE_COLORS.items():
-            ax.plot([values[row, stage] for row in rows], range(len(rows)), "o", color=color, markersize=8,
+            pair = [values[row, stage] for stage in stages]
+            ax.plot(pair, [i] * len(pair), color=AXIS, linewidth=2, zorder=2)
+        for stage in stages:
+            ax.plot([values[row, stage] for row in rows], range(len(rows)), "o", color=STAGE_COLORS[stage], markersize=8,
                     markeredgecolor="white", markeredgewidth=1.5, label=STAGE_NAMES[stage], zorder=4)  # fmt: skip
         _limit_line(ax, limit, "°")
-        ax.set_xlim(0, max([limit, *values.values()]) * 1.08)
+        ax.set_xscale("log")
+        ax.xaxis.set_major_locator(LogLocator(subs=(1, 3), numticks=12))
+        ax.xaxis.set_major_formatter(lambda value, _: f"{value:g}")
+        ax.minorticks_off()
+        ax.set_xlim(min([limit, *values.values()]) / 1.3, max([limit, *values.values()]) * 1.3)
         ax.set_yticks(range(len(rows)), rows)
         ax.set_title(name, loc="left", fontsize=10, color=INK, pad=20)
         _tidy(ax)
+    for ax in axes[-1]:
+        ax.set_xlabel("Logarithmic scale", fontsize=9, color=SECONDARY)
     axes[0, 0].invert_yaxis()
     _title_and_legend(fig, axes[0, 0], title)
     _save(fig, path)

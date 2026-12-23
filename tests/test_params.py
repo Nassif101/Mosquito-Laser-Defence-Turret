@@ -69,3 +69,30 @@ def test_scientific_notation_without_a_decimal_point_works(tmp_path):
     path = tmp_path / "turret.yaml"
     path.write_text(text.replace("value: 5.0e-3", "value: 5e-3"))
     assert load_params(path).cogging_nm == 5e-3
+
+
+def test_wrong_unit_is_refused(tmp_path):
+    """5 mN m read as 5 N m would be a thousand times too much."""
+    path = tmp_path / "turret.yaml"
+    path.write_text(DEFAULT_PATH.read_text().replace("{value: 5.0e-3, unit: N m,", "{value: 5, unit: mN m,"))
+    with pytest.raises(ParameterError, match="cogging_nm.*N m"):
+        load_params(path)
+
+
+def test_repeated_entry_is_refused(tmp_path):
+    path = tmp_path / "turret.yaml"
+    path.write_text(DEFAULT_PATH.read_text() + "\ncogging_nm: {value: 1.0e-3, unit: N m, basis: Repeated}\n")
+    with pytest.raises(ParameterError, match="cogging_nm.*twice"):
+        load_params(path)
+
+
+def test_empty_file_is_refused(tmp_path):
+    path = tmp_path / "turret.yaml"
+    path.write_text("")
+    with pytest.raises(ParameterError, match="payload_mass_kg"):
+        load_params(path)
+
+
+def test_two_axis_candidate_loads():
+    two_axis = load_params(DEFAULT_PATH.with_name("two_axis.yaml"))
+    assert two_axis.tilt_inertia < load_params().tilt_inertia

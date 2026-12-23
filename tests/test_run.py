@@ -1,7 +1,9 @@
+import math
+
 import numpy as np
 import pytest
 
-from control.motions import dart, hold, sweep
+from control.motions import Command, dart, hold, sweep
 from models.common.params import load_params
 from simulation.run import SimulationUnstable, run
 
@@ -91,3 +93,37 @@ def test_fine_stage_does_not_change_the_main_sensors():
     params = PARAMS.with_changes(cogging_nm=0, fine_cable_drag_nm=0)
     locked, active = (run(params, hold(), 0.001, fine_locked=x) for x in (True, False))
     assert locked.torque_nm[0, :2] == pytest.approx(active.torque_nm[0, :2], rel=0.05)
+
+
+def test_a_hard_dart_stays_under_control_after_the_motor_was_at_its_limit():
+    fast = HEAVY.with_changes(coarse_bandwidth_hz=30)
+    trace = run(fast, HARD_DART, 0.3 + 120 / 2000 + 0.6, fine_locked=False)
+    assert trace.max_error_deg() < 0.2 and not trace.fine_on_stop
+
+
+def test_control_delay_makes_a_dart_worse():
+    motion = dart("pan", 600, 120)
+    prompt, late = (run(PARAMS.with_changes(control_delay_s=s), motion, 0.8) for s in (0, 5e-3))
+    assert late.max_error_deg() > 1.2 * prompt.max_error_deg()
+
+
+def test_control_delay_holds_back_the_first_torque():
+    trace = run(PARAMS.with_changes(control_delay_s=5e-3), sweep("pan", 10, start_deg=0), 0.02)
+    assert (trace.torque_nm[:4] == 0).all() and (trace.torque_nm[6:, 0] != 0).any()
+
+
+@pytest.mark.parametrize("axis", ["pan", "tilt"])
+def test_friction_hardly_matters_even_when_reversing(axis):
+    """Weaves 3 degrees each way. Supports the design's claim that cogging matters more."""
+
+    def weave(time_s):
+        w = math.pi
+        angle, rate = math.radians(3) * math.sin(w * time_s), math.radians(3) * w * math.cos(w * time_s)
+        still = Command(0.0, 0.0, 0.0, 0.0)
+        return still._replace(**{axis: angle, f"{axis}_rate": rate})
+
+    sticky = PARAMS.with_changes(
+        bearing_friction_nm=3 * PARAMS.bearing_friction_nm, coarse_cable_drag_nm=3 * PARAMS.coarse_cable_drag_nm
+    )
+    normal, rough = (run(p, weave, 3.0).jitter_deg() for p in (PARAMS, sticky))
+    assert abs(rough - normal) < 0.001

@@ -1,93 +1,138 @@
 payload_mass_kg:
   value: 0.2
+  unit: kg
 payload_size_m:
   value:
   - 0.1
   - 0.05
   - 0.05
+  unit: m
 payload_offset_m:
   value:
   - 0.0
   - 0.0
   - 0.0
+  unit: m
 ring_mass_kg:
   value: 0.06
+  unit: kg
 ring_inertia:
   value: 6.0e-05
+  unit: kg m^2
 cradle_mass_kg:
   value: 0.1
+  unit: kg
 cradle_inertia:
   value: 0.00034
+  unit: kg m^2
 cradle_offset_m:
   value:
   - 0.0
   - 0.0
   - 0.0
+  unit: m
 fork_mass_kg:
   value: 0.19
+  unit: kg
 fork_inertia:
   value: 0.0011
+  unit: kg m^2
 pan_range_deg:
   value:
   - -135
   - 135
+  unit: deg
 tilt_range_deg:
   value:
   - -30
   - 60
+  unit: deg
 fine_range_deg:
   value:
   - -3
   - 3
+  unit: deg
 pan_speed_dps:
   value: 240
+  unit: deg/s
 tilt_speed_dps:
   value: 120
+  unit: deg/s
 flexure_stiffness:
   value: 0.142
+  unit: N m/rad
 flexure_damping_ratio:
   value: 0.02
+  unit: fraction of critical
 coarse_torque_limit_nm:
   value: 0.06
+  unit: N m
 fine_torque_limit_nm:
   value: 0.02
+  unit: N m
 coarse_bandwidth_hz:
   value: 20
+  unit: Hz
 fine_bandwidth_hz:
   value: 30
+  unit: Hz
 velocity_filter_hz:
   value: 100
+  unit: Hz
+control_delay_s:
+  value: 0
+  unit: s
 cogging_nm:
   value: 0.005
+  unit: N m
 cogging_cycles:
   value: 264
+  unit: cycles per turn
 bearing_friction_nm:
   value: 0.00013
+  unit: N m
 coarse_cable_drag_nm:
   value: 0.0002
+  unit: N m
 fine_cable_drag_nm:
   value: 0.0005
+  unit: N m
 friction_breakaway_deg:
   value: 0.05
+  unit: deg
 encoder_bits:
   value: 21
+  unit: bits per turn
 encoder_noise_deg:
   value: 0.003
+  unit: deg rms
 encoder_error_deg:
   value: 0.07
+  unit: deg
 encoder_error_cycles:
   value: 2
+  unit: cycles per turn
 fine_sensor_noise_deg:
   value: 0.002
+  unit: deg rms
 jitter_limit_deg:
   value: 0.03
+  unit: deg
 friction_limit_nm:
   value: 0.0005
+  unit: N m
 dart_error_limit_deg:
   value: 0.1
+  unit: deg
+sweep_error_limit_deg:
+  value: 0.2
+  unit: deg
 heavy_payload_mass_kg:
   value: 0.4
+  unit: kg
 payload_balance_m:
   value: 0.0002
+  unit: m
 cradle_balance_m:
   value: 0.0005
+  unit: m

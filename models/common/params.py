@@ -10,6 +10,7 @@ DEFAULT_PATH = Path(__file__).with_name("turret.yaml")
 _VECTORS = {"payload_size_m", "payload_offset_m", "cradle_offset_m"}
 _RANGES = {"pan_range_deg", "tilt_range_deg", "fine_range_deg"}
 _ZERO_ALLOWED = {
+    "control_delay_s",
     "flexure_damping_ratio",
     "cogging_nm",
     "bearing_friction_nm",
@@ -18,6 +19,23 @@ _ZERO_ALLOWED = {
     "encoder_noise_deg",
     "encoder_error_deg",
     "fine_sensor_noise_deg",
+}
+
+
+_UNITS_BY_ENDING = {
+    "_noise_deg": "deg rms",
+    "_deg": "deg",
+    "_dps": "deg/s",
+    "_hz": "Hz",
+    "_kg": "kg",
+    "_nm": "N m",
+    "_m": "m",
+    "_s": "s",
+    "_inertia": "kg m^2",
+    "_stiffness": "N m/rad",
+    "_ratio": "fraction of critical",
+    "_cycles": "cycles per turn",
+    "_bits": "bits per turn",
 }
 
 
@@ -51,6 +69,7 @@ class TurretParams:
     coarse_bandwidth_hz: float
     fine_bandwidth_hz: float
     velocity_filter_hz: float
+    control_delay_s: float
     cogging_nm: float
     cogging_cycles: float
     bearing_friction_nm: float
@@ -65,6 +84,7 @@ class TurretParams:
     jitter_limit_deg: float
     friction_limit_nm: float
     dart_error_limit_deg: float
+    sweep_error_limit_deg: float
     heavy_payload_mass_kg: float
     payload_balance_m: float
     cradle_balance_m: float
@@ -104,11 +124,29 @@ class TurretParams:
 
 def load_params(path: Path = DEFAULT_PATH) -> TurretParams:
     values = {}
-    for name, entry in yaml.safe_load(Path(path).read_text()).items():
+    for name, entry in (yaml.load(Path(path).read_text(), _NoRepeats) or {}).items():
         if not isinstance(entry, dict) or "value" not in entry:
             raise ParameterError(f"{name}: needs a value, a unit and a basis")
         values[name] = _to_number(entry["value"])
+        expected = unit_of(name)
+        if expected and entry.get("unit") != expected:
+            raise ParameterError(f"{name}: must be in {expected}, got the unit {entry.get('unit')!r}")
     return _checked(values)
+
+
+def unit_of(name: str) -> str | None:
+    """The unit a parameter must be given in, or None if the name is unknown."""
+    return next((unit for ending, unit in _UNITS_BY_ENDING.items() if name.endswith(ending)), None)
+
+
+class _NoRepeats(yaml.SafeLoader):
+    """YAML keeps the last of two entries with the same name, without a word."""
+
+    def construct_mapping(self, node, deep=False):
+        names = [self.construct_object(key) for key, _ in node.value]
+        if repeated := [name for name in names if names.count(name) > 1]:
+            raise ParameterError(f"{repeated[0]}: given twice")
+        return super().construct_mapping(node, deep)
 
 
 def _checked(values: dict) -> TurretParams:

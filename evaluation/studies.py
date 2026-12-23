@@ -2,6 +2,7 @@
 
 import math
 from collections.abc import Callable
+from functools import partial
 
 import numpy as np
 
@@ -23,6 +24,7 @@ from simulation.run import Shake
 
 STAGES = {"locked": True, "active": False}
 ONE_SEED = (1,)
+ONE_START_DEG = {"pan": (45,), "tilt": (30,)}  # where the encoder error is large
 
 SHAKES = {"sideways": 1.0, "yaw": 0.05, "pitch": 0.05}  # m/s2, then degrees
 SHAKE_FREQUENCIES_HZ = (1, 2, 4, 10, 20, 40, 100)
@@ -32,6 +34,8 @@ SHAKE_MEASURE_S = 2.0  # a whole number of cycles at every frequency
 COGGING_LEVELS_MNM = (0, 3, 5, 10, 20)
 FINE_DRAG_LEVELS_MNM = (0, 2)
 FRICTION_FACTORS = (0.5, 3)
+CONTROL_DELAYS_MS = (1.2, 2, 3.2)
+ENCODER_WAVES = 16  # per turn, instead of the assumed 2
 BANDWIDTHS_HZ = (10, 20, 30)
 
 
@@ -69,19 +73,29 @@ def _swing(time_s: np.ndarray, error_deg: np.ndarray, hertz: float) -> float:
     return math.hypot(sine, cosine)
 
 
-def t6_variation(params: TurretParams) -> list[Result]:
-    """Slow sweeps with one value changed at a time, and once with everything bad together."""
-    changes = _changes(params)
-    combinations = [(changed, stage) for stage in STAGES for changed in changes.values()]
-    judged = _judge_each(combinations, sweep_jobs, judge_sweeps)
+def t6_variation(
+    params: TurretParams, stages=tuple(STAGES), tried: dict[str, TurretParams] | None = None
+) -> list[Result]:
+    """Slow sweeps and darts with one value changed at a time, and once with much bad together."""
+    tried = tried or changes(params)
+    combinations = [(changed, stage) for stage in stages for changed in tried.values()]
+    judged = list(zip(*_sweeps_and_darts(combinations), strict=True))
 
     results = []
-    for stage, tests in zip(STAGES, in_groups(judged, len(changes)), strict=True):
+    for stage, tests in zip(stages, in_groups(judged, len(tried)), strict=True):
         for axis in AXES:
-            jitter = {name: _worst(sweeps, axis, "jitter_deg") for name, sweeps in zip(changes, tests)}
-            for name, value in jitter.items():
+            jitter = {}
+            for name, (swept, darted) in zip(tried, tests, strict=True):
+                jitter[name] = _worst(swept, axis, "jitter_deg")
+                measured = {
+                    "jitter_deg": jitter[name],
+                    "error_deg": _worst(darted, axis, "error_deg"),
+                    "cases_passed": _score([r for r in swept + darted if r.case["axis"] == axis]),
+                }
                 case = {"fine_stage": stage, "axis": axis, "change": name}
-                results.append(Result("T6", case, {"jitter_deg": value}, None))
+                results.append(Result("T6", case, measured, None))
+            if not all(f"Cogging {level}" in jitter for level in COGGING_LEVELS_MNM):
+                continue
             limit = _crossing(
                 COGGING_LEVELS_MNM,
                 [jitter[f"Cogging {level}"] for level in COGGING_LEVELS_MNM],
@@ -92,7 +106,9 @@ def t6_variation(params: TurretParams) -> list[Result]:
     return results
 
 
-def _changes(params: TurretParams) -> dict[str, TurretParams]:
+def changes(params: TurretParams) -> dict[str, TurretParams]:
+    """What T6 tries, by name."""
+
     def friction(factor: float) -> dict:
         return {
             "bearing_friction_nm": params.bearing_friction_nm * factor,
@@ -100,17 +116,20 @@ def _changes(params: TurretParams) -> dict[str, TurretParams]:
         }
 
     heavy = {"payload_mass_kg": params.heavy_payload_mass_kg}
-    changes = {f"Cogging {level}": {"cogging_nm": level / 1000} for level in COGGING_LEVELS_MNM}
-    changes |= {f"Fine cable drag {level}": {"fine_cable_drag_nm": level / 1000} for level in FINE_DRAG_LEVELS_MNM}
-    changes |= {f"Friction x{factor}": friction(factor) for factor in FRICTION_FACTORS}
-    changes[f"Payload {params.heavy_payload_mass_kg * 1000:.0f} g"] = heavy
-    changes["Harsh mix"] = {
+    tried = {f"Cogging {level}": {"cogging_nm": level / 1000} for level in COGGING_LEVELS_MNM}
+    tried |= {f"Fine cable drag {level}": {"fine_cable_drag_nm": level / 1000} for level in FINE_DRAG_LEVELS_MNM}
+    tried |= {f"Friction x{factor}": friction(factor) for factor in FRICTION_FACTORS}
+    tried[f"Payload {params.heavy_payload_mass_kg * 1000:.0f} g"] = heavy
+    tried["Harsh mix"] = {
         "cogging_nm": max(COGGING_LEVELS_MNM) / 1000,
         "fine_cable_drag_nm": max(FINE_DRAG_LEVELS_MNM) / 1000,
         **friction(max(FRICTION_FACTORS)),
         **heavy,
     }
-    return {name: params.with_changes(**change) for name, change in changes.items()}
+    tried |= {f"Control delay {delay} ms": {"control_delay_s": delay / 1000} for delay in CONTROL_DELAYS_MS}
+    tried["Encoder error 0"] = {"encoder_error_deg": 0}
+    tried[f"Encoder error {ENCODER_WAVES} waves"] = {"encoder_error_cycles": ENCODER_WAVES}
+    return {name: params.with_changes(**change) for name, change in tried.items()}
 
 
 def _crossing(levels, jitters: list[float], limit: float) -> float | None:
@@ -132,8 +151,7 @@ def t7_stage_comparison(params: TurretParams) -> list[Result]:
         (params.with_changes(cogging_nm=cogging, coarse_bandwidth_hz=hertz), stage)
         for cogging, hertz, stage in cases
     ]
-    sweeps = _judge_each(combinations, sweep_jobs, judge_sweeps)
-    darts = _judge_each(combinations, dart_jobs, judge_darts)
+    sweeps, darts = _sweeps_and_darts(combinations)
 
     results = []
     for (cogging, hertz, stage), swept, darted in zip(cases, sweeps, darts, strict=True):
@@ -143,20 +161,31 @@ def t7_stage_comparison(params: TurretParams) -> list[Result]:
             "tilt_jitter_deg": _worst(swept, "tilt", "jitter_deg"),
             "pan_error_deg": _worst(darted, "pan", "error_deg"),
             "tilt_error_deg": _worst(darted, "tilt", "error_deg"),
-            "cases_passed": f"{sum(r.passed for r in swept + darted)} of {len(swept + darted)}",
+            "cases_passed": _score(swept + darted),
         }
         results.append(Result("T7", case, measured, None))
     return results
 
 
-def _judge_each(combinations: list[tuple], make_jobs: Callable, judge: Callable) -> list[list[Result]]:
-    """Runs one test for several sets of parameters, sharing the workers between them."""
-    batches = [make_jobs(params, STAGES[stage], ONE_SEED) for params, stage in combinations]
+def _sweeps_and_darts(combinations: list[tuple[TurretParams, str]]) -> tuple[list, list]:
+    """Judged sweeps, then judged darts, for each pair of parameters and stage."""
+    sweeps = [sweep_jobs(params, STAGES[stage], ONE_SEED) for params, stage in combinations]
+    darts = [dart_jobs(params, STAGES[stage], ONE_SEED, ONE_START_DEG) for params, stage in combinations]
+    swept = _judge_each(combinations, sweeps, partial(judge_sweeps, seeds=len(ONE_SEED)))
+    return swept, _judge_each(combinations, darts, judge_darts)
+
+
+def _judge_each(combinations: list[tuple], batches: list[list[Job]], judge: Callable) -> list[list[Result]]:
+    """Runs all batches together, so they share the workers."""
     traces = run_all(job for batch in batches for job in batch)
     return [
-        judge(params, STAGES[stage], runs, len(ONE_SEED))
+        judge(params, STAGES[stage], traces=runs)
         for (params, stage), runs in zip(combinations, in_groups(traces, len(batches[0])), strict=True)
     ]
+
+
+def _score(results: list[Result]) -> str:
+    return f"{sum(r.passed for r in results)} of {len(results)}"
 
 
 def _worst(results: list[Result], axis: str, measure: str) -> float:

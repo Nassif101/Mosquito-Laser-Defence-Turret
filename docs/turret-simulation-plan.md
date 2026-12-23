@@ -316,6 +316,40 @@ Test details:
 - [ ] **Step 5:** Run the full report. In the design document, replace the "quick check" section, trial included, with these results and update any starting value they disprove. In `README.md`, add how to run the report and tick only milestones that are complete.
 - [ ] **Step 6:** Commit: `feat: complete stage 1 mechanics tests and results`
 
+## Changed after the final review
+
+An independent review found that some tests were too easy to pass. These changes replace what the tasks above say:
+
+- **T2 and T4** also fail if the pointing error exceeds 0.2°. A stuck axis had shown almost no jitter.
+- **T3** starts from three angles on each axis and runs 0.35 s past top speed where there is room. It had started where the encoder error is zero.
+- **T6** also runs the darts, and adds control delay and encoder error. T6 and T7 use one start angle on each axis.
+- **Balance limits** are added to the offsets in the parameter file. They had replaced them.
+- **The controller** stops adding up error while its motor is at the torque limit.
+- **The parameter file** is refused if a unit is wrong or an entry appears twice.
+
+## Decisions made while building
+
+| Decision | Why | If it is wrong |
+|---|---|---|
+| Elasto-plastic friction instead of the Dahl model | A loaded axis slowly drifted with Dahl | Small effect, because cogging dominates |
+| Speed filter at 100 Hz instead of 200 | The motors buzzed about 40% more at 200. Approved by the project owner | One number in `turret.yaml` |
+| T3 judged from the worst of three start angles, encoder error included | The design says "in every run" | T6's "Encoder error 0" row shows the dart alone |
+| Control delay of 0 as the default | The plan had none, and no controller is chosen | Set `control_delay_s`, and see T6 for the effect |
+| T2 and T4 allow at most 0.2° of error | Catches a stuck axis and leaves room for encoder error | One number in `turret.yaml` |
+| T5 to T7 live in `studies.py`, and T7 stores only the worst value per combination | Keeps files and tables readable | Rerun with `--params` for details |
+| The two-axis turret is its own parameter file | Makes its results repeatable | One extra file |
+
+## Known small issues, not fixed
+
+- Results are written only when every test has finished, so an error in a late test loses the earlier ones.
+- T3 does not report coil torque, although the hardest darts reach the coils' limit.
+- T5 rocks the mount by 0.05°. At 40 and 100 Hz that saturates the locked pan motor, which makes its result look better than it would for gentler rocking.
+- T2's speeds of 5, 10 and 20°/s can miss the worst one. The review measured about 10% more jitter at 11°/s on tilt.
+- A dart that starts exactly at the end of an axis's travel is accepted, although encoder error can push the axis into its stop.
+- A fractional `encoder_bits` is accepted.
+- The AS5048A check and the ±0.05° encoder trial have no stored results. Both can be repeated with `--params`.
+- Controllers know the true inertia. With gains 40% too low, the review found clearly larger dart errors.
+
 ## Not in this plan
 
 Stage 2 (Inventor and Simscape), the structural check and anything physical.
