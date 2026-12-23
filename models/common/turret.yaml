@@ -1,0 +1,55 @@
+# The one place for the turret's physical values.
+# "basis" says where a value comes from. Values marked ASSUMED are guesses to
+# replace with CAD, datasheet or measured numbers.
+
+# --- Payload: camera, lens and low-power pointer
+payload_mass_kg:        {value: 0.2, unit: kg, basis: ASSUMED until a camera and lens are chosen}
+payload_size_m:         {value: [0.10, 0.05, 0.05], unit: m, basis: "ASSUMED. Along the view, across, up"}
+payload_offset_m:       {value: [0.0, 0.0, 0.0], unit: m, basis: Perfect balance. Tests add an offset}
+
+# --- Moving parts
+ring_mass_kg:           {value: 0.06, unit: kg, basis: Rough estimate, magnets included}
+ring_inertia:           {value: 0.6e-4, unit: kg m^2, basis: From the estimated mass}
+cradle_mass_kg:         {value: 0.10, unit: kg, basis: Rough estimate, coils included}
+cradle_inertia:         {value: 3.4e-4, unit: kg m^2, basis: From the estimated mass}
+cradle_offset_m:        {value: [0.0, 0.0, 0.0], unit: m, basis: Perfect balance. Tests add an offset}
+fork_mass_kg:           {value: 0.19, unit: kg, basis: "Rough estimate: fork 0.12, tilt motor 0.07"}
+fork_inertia:           {value: 1.1e-3, unit: kg m^2, basis: From the estimated masses}
+
+# --- Travel and speed
+pan_range_deg:          {value: [-135, 135], unit: deg, basis: Requirement R4}
+tilt_range_deg:         {value: [-30, 60], unit: deg, basis: Requirement R4}
+fine_range_deg:         {value: [-3, 3], unit: deg, basis: Requirement R5}
+pan_speed_dps:          {value: 240, unit: deg/s, basis: Requirement R6}
+tilt_speed_dps:         {value: 120, unit: deg/s, basis: Requirement R6}
+
+# --- Flexures: crossed spring-steel strips, 0.15 x 10 x 15 mm
+flexure_stiffness:      {value: 0.142, unit: N m/rad, basis: "Strip bending formula, four strips per axis"}
+flexure_damping_ratio:  {value: 0.02, unit: fraction of critical, basis: ASSUMED}
+
+# --- Motors, coils and controllers
+coarse_torque_limit_nm: {value: 0.060, unit: N m, basis: Low end of listed ratings for a typical gimbal motor}
+fine_torque_limit_nm:   {value: 0.020, unit: N m, basis: Covers the fastest dart}
+coarse_bandwidth_hz:    {value: 20, unit: Hz, basis: ASSUMED}
+fine_bandwidth_hz:      {value: 30, unit: Hz, basis: ASSUMED}
+velocity_filter_hz:     {value: 200, unit: Hz, basis: ASSUMED}
+cogging_nm:             {value: 5.0e-3, unit: N m, basis: ASSUMED. No published figure found}
+cogging_cycles:         {value: 264, unit: cycles per turn, basis: "Motor with 24 slots and 22 poles"}
+
+# --- Friction and cable drag
+bearing_friction_nm:    {value: 0.13e-3, unit: N m, basis: "NHBB upper limit, pair of quarter-inch instrument bearings"}
+coarse_cable_drag_nm:   {value: 0.2e-3, unit: N m, basis: ASSUMED}
+fine_cable_drag_nm:     {value: 0.5e-3, unit: N m, basis: ASSUMED}
+friction_breakaway_deg: {value: 0.05, unit: deg, basis: ASSUMED. Movement before friction fully builds up}
+
+# --- Sensors
+encoder_bits:           {value: 21, unit: bits per turn, basis: MT6835 datasheet}
+encoder_noise_deg:      {value: 0.003, unit: deg rms, basis: "MT6835 datasheet value of 0.0015, doubled"}
+encoder_error_deg:      {value: 0.07, unit: deg, basis: MT6835 datasheet after calibration}
+encoder_error_cycles:   {value: 2, unit: cycles per turn, basis: ASSUMED}
+fine_sensor_noise_deg:  {value: 0.002, unit: deg rms, basis: ASSUMED}
+
+# --- Limits the tests judge against
+jitter_limit_deg:       {value: 0.03, unit: deg, basis: Requirement R7}
+friction_limit_nm:      {value: 0.5e-3, unit: N m, basis: Requirement R8}
+dart_error_limit_deg:   {value: 0.1, unit: deg, basis: Test T3}
