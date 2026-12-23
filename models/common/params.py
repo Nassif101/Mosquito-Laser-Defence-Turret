@@ -65,6 +65,9 @@ class TurretParams:
     jitter_limit_deg: float
     friction_limit_nm: float
     dart_error_limit_deg: float
+    heavy_payload_mass_kg: float
+    payload_balance_m: float
+    cradle_balance_m: float
 
     @property
     def payload_inertia(self) -> tuple[float, float, float]:

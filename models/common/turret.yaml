@@ -53,3 +53,6 @@ fine_sensor_noise_deg:  {value: 0.002, unit: deg rms, basis: ASSUMED}
 jitter_limit_deg:       {value: 0.03, unit: deg, basis: Requirement R7}
 friction_limit_nm:      {value: 0.5e-3, unit: N m, basis: Requirement R8}
 dart_error_limit_deg:   {value: 0.1, unit: deg, basis: Test T3}
+heavy_payload_mass_kg:  {value: 0.4, unit: kg, basis: Requirement R1}
+payload_balance_m:      {value: 0.2e-3, unit: m, basis: Requirement R9. Allowed distance from the fine axes}
+cradle_balance_m:       {value: 0.5e-3, unit: m, basis: Requirement R9. Allowed distance from the tilt axis}
