@@ -150,18 +150,13 @@ Bodies nest as fork, cradle, ring, payload, with all axes through the origin. Jo
 - `Encoder(params, rng)` and `FineSensor(params, rng)`, each with `.read(angle_rad: float) -> float`.
 - `coast(params, torque_nm: float, duration_s: float) -> float`, the pan angle in radians from a SciPy `solve_ivp` model that does not use MuJoCo.
 
-`Drag` must stick at rest, not creep, so it uses a Dahl model:
-
-```python
-self.z += (rate - abs(rate) * self.z) / self.breakaway_rad * dt
-return -self.torque_nm * self.z
-```
+`Drag` must stick at rest, not creep, so it uses an elasto-plastic model (Dupont et al., 2002). Below 80% of full friction the axis only flexes, and above that it starts to slide. A plain Dahl model was tried first and drifted whenever a loaded axis vibrated.
 
 - [ ] **Step 1: Write the failing tests**
 
 | Test | Asserts |
 |---|---|
-| `test_drag_sticks` | A 1.7e-3 kg·m² axis pushed at half the drag torque for 5 s moves less than 0.1° and has stopped |
+| `test_drag_sticks` | A 1.7e-3 kg·m² axis suddenly pushed at half the drag torque for 10 s moves less than 0.1°, and its average position does not drift |
 | `test_drag_limit` | At steady speed the opposing torque equals `torque_nm` within 1%, in both directions |
 | `test_cogging_period` | Repeats every 360/264° |
 | `test_encoder` | Average error stays within 0.07°, noise is 0.003° rms within 10%, and the same seed gives the same readings |
