@@ -56,7 +56,7 @@ coarse_bandwidth_hz:
 fine_bandwidth_hz:
   value: 30
 velocity_filter_hz:
-  value: 200
+  value: 100
 cogging_nm:
   value: 0.005
 cogging_cycles:

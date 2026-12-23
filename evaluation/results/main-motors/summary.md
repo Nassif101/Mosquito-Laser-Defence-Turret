@@ -15,38 +15,38 @@ Fine stage: **locked**. Values used: [parameters.yaml](parameters.yaml).
 
 ## T2: Jitter in slow sweeps
 
-**3 of 6 passed.** Limit for jitter: 0.03°.
+**4 of 6 passed.** Limit for jitter: 0.03°.
 
 ![Jitter in slow sweeps](t2.png)
 
 | Axis | Speed (°/s) | Jitter (°) | Image rotation (°) | Result |
 |---|---|---|---|---|
-| pan | 5 | 0.0132 | 0.0000 | pass |
-| pan | 10 | 0.0157 | 0.0000 | pass |
-| pan | 20 | 0.0126 | 0.0000 | pass |
-| tilt | 5 | 0.0330 | 0.0003 | **FAIL** |
-| tilt | 10 | 0.0390 | 0.0006 | **FAIL** |
-| tilt | 20 | 0.0303 | 0.0012 | **FAIL** |
+| pan | 5 | 0.0133 | 0.0000 | pass |
+| pan | 10 | 0.0153 | 0.0000 | pass |
+| pan | 20 | 0.0122 | 0.0000 | pass |
+| tilt | 5 | 0.0331 | 0.0003 | **FAIL** |
+| tilt | 10 | 0.0381 | 0.0006 | **FAIL** |
+| tilt | 20 | 0.0294 | 0.0012 | pass |
 
 ## T3: Largest error in sudden darts
 
-**10 of 14 passed.** Limit for largest error: 0.1°.
+**12 of 14 passed.** Limit for largest error: 0.1°.
 
 ![Largest error in sudden darts](t3.png)
 
 | Axis | Acceleration (°/s²) | Speed (°/s) | Payload (g) | Largest error (°) | Top speed (°/s) | Motor torque (mN·m) | Result |
 |---|---|---|---|---|---|---|---|
-| pan | 286 | 57 | 200 | 0.035 | 58.2 | 60.0 | pass |
-| pan | 286 | 57 | 400 | 0.035 | 58.2 | 60.0 | pass |
-| pan | 600 | 120 | 200 | 0.061 | 121.8 | 60.0 | pass |
-| pan | 600 | 120 | 400 | 0.061 | 121.8 | 60.0 | pass |
-| pan | 2000 | 120 | 200 | 0.517 | 156.9 | 60.0 | **FAIL** |
-| pan | 2000 | 120 | 400 | 1.164 | 175.9 | 60.0 | **FAIL** |
-| pan | 600 | 240 | 200 | 0.073 | 242.2 | 60.0 | pass |
-| pan | 600 | 240 | 400 | 0.072 | 242.1 | 60.0 | pass |
-| tilt | 286 | 57 | 200 | 0.077 | 59.6 | 30.2 | pass |
-| tilt | 286 | 57 | 400 | 0.067 | 59.1 | 40.0 | pass |
-| tilt | 600 | 120 | 200 | 0.064 | 122.1 | 30.8 | pass |
-| tilt | 600 | 120 | 400 | 0.054 | 121.9 | 41.1 | pass |
-| tilt | 2000 | 120 | 200 | 0.104 | 126.9 | 42.6 | **FAIL** |
-| tilt | 2000 | 120 | 400 | 0.102 | 126.8 | 56.6 | **FAIL** |
+| pan | 286 | 57 | 200 | 0.035 | 58.2 | 49.3 | pass |
+| pan | 286 | 57 | 400 | 0.035 | 58.1 | 54.7 | pass |
+| pan | 600 | 120 | 200 | 0.061 | 121.7 | 58.9 | pass |
+| pan | 600 | 120 | 400 | 0.061 | 121.6 | 60.0 | pass |
+| pan | 2000 | 120 | 200 | 0.442 | 153.2 | 60.0 | **FAIL** |
+| pan | 2000 | 120 | 400 | 0.993 | 174.7 | 60.0 | **FAIL** |
+| pan | 600 | 240 | 200 | 0.073 | 241.9 | 58.9 | pass |
+| pan | 600 | 240 | 400 | 0.073 | 241.9 | 60.0 | pass |
+| tilt | 286 | 57 | 200 | 0.077 | 59.7 | 20.6 | pass |
+| tilt | 286 | 57 | 400 | 0.068 | 59.1 | 27.5 | pass |
+| tilt | 600 | 120 | 200 | 0.067 | 121.9 | 22.5 | pass |
+| tilt | 600 | 120 | 400 | 0.058 | 121.7 | 29.1 | pass |
+| tilt | 2000 | 120 | 200 | 0.091 | 125.8 | 37.9 | pass |
+| tilt | 2000 | 120 | 400 | 0.089 | 125.6 | 49.3 | pass |

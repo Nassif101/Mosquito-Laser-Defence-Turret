@@ -11,11 +11,12 @@ from control.pid import Pid
 from evaluation.metrics import jitter_deg, pointing_error
 from models.common.params import TurretParams
 from models.mujoco.build import PHYSICS_STEP_S, build_model, camera_rotation
-from simulation.effects import Drag, Encoder, cogging
+from simulation.effects import Drag, Encoder, FineSensor, cogging
 
 STEPS_PER_CONTROL = 4
 STEPS_PER_SAMPLE = 10
 CONTROL_STEP_S = STEPS_PER_CONTROL * PHYSICS_STEP_S
+ON_STOP_WITHIN_DEG = 1e-3
 
 _BLOWN_UP = (
     mujoco.mjtWarning.mjWARN_BADQPOS,
@@ -47,6 +48,10 @@ class Trace:
     def max_error_deg(self) -> float:
         return float(np.hypot(self.sideways_deg, self.up_deg).max())
 
+    def fine_travel_deg(self) -> float:
+        """Furthest either fine axis moved from its centre. Zero when locked."""
+        return float(np.abs(self.joint_deg[:, 2:]).max(initial=0.0))
+
 
 def run(
     params: TurretParams,
@@ -64,10 +69,17 @@ def run(
     data.qpos[:2] = start.pan, start.tilt
     data.qvel[:2] = start.pan_rate, start.tilt_rate
 
-    encoders = [Encoder(params, rng) for rng in np.random.default_rng(seed).spawn(2)]
+    # Each sensor has its own noise, so locked and active runs share the main sensors' noise.
+    noise = np.random.default_rng(seed).spawn(4)
+    encoders = [Encoder(params, rng) for rng in noise[:2]]
+    fine_sensors = [FineSensor(params, rng) for rng in noise[2:]]
     controllers = [
         _coarse_controller(params, params.pan_inertia, start.pan_rate),
         _coarse_controller(params, params.tilt_inertia, start.tilt_rate),
+    ]
+    fine_controllers = [
+        _fine_controller(params, params.fine_yaw_inertia),
+        _fine_controller(params, params.fine_pitch_inertia),
     ]
     breakaway = math.radians(params.friction_breakaway_deg)
     coarse_drag = params.bearing_friction_nm + params.coarse_cable_drag_nm
@@ -82,6 +94,13 @@ def run(
             pan, tilt = (encoder.read(angle) for encoder, angle in zip(encoders, data.qpos))
             torque[0] = controllers[0].step(command.pan, command.pan_rate, pan)
             torque[1] = controllers[1].step(command.tilt, command.tilt_rate, tilt)
+            if not fine_locked:
+                yaw, pitch = (s.read(angle) for s, angle in zip(fine_sensors, data.qpos[2:]))
+                # What the main motors miss. Pan counts for less as the camera looks up.
+                yaw_error = (command.pan - pan) * math.cos(tilt) - yaw
+                pitch_error = (command.tilt - tilt) - pitch
+                torque[2] = fine_controllers[0].step(0.0, 0.0, -yaw_error)
+                torque[3] = fine_controllers[1].step(0.0, 0.0, -pitch_error)
 
         for i in range(joints):
             data.qfrc_applied[i] = torque[i] + drags[i].step(data.qvel[i], PHYSICS_STEP_S)
@@ -100,7 +119,10 @@ def run(
     table = np.array(samples)
     time_s, sideways, up, roll = table[:, :4].T
     angles, rates, torques = np.split(table[:, 4:], 3, axis=1)
-    return Trace(time_s, sideways, up, roll, angles, rates, torques)
+    low, high = params.fine_range_deg
+    fine = angles[:, 2:]
+    on_stop = (fine <= low + ON_STOP_WITHIN_DEG) | (fine >= high - ON_STOP_WITHIN_DEG)
+    return Trace(time_s, sideways, up, roll, angles, rates, torques, bool(on_stop.any()))
 
 
 def _coarse_controller(params: TurretParams, inertia: float, rate: float) -> Pid:
@@ -111,6 +133,16 @@ def _coarse_controller(params: TurretParams, inertia: float, rate: float) -> Pid
         params.velocity_filter_hz,
         CONTROL_STEP_S,
         rate,
+    )
+
+
+def _fine_controller(params: TurretParams, inertia: float) -> Pid:
+    return Pid(
+        inertia,
+        params.fine_bandwidth_hz,
+        params.fine_torque_limit_nm,
+        params.velocity_filter_hz,
+        CONTROL_STEP_S,
     )
 
 

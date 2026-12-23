@@ -15,7 +15,13 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import yaml
 
-from evaluation.mechanics import Result, t1_starting_friction, t2_slow_sweeps, t3_darts
+from evaluation.mechanics import (
+    Result,
+    t1_starting_friction,
+    t2_slow_sweeps,
+    t3_darts,
+    t4_imbalance,
+)
 from models.common.params import DEFAULT_PATH, TurretParams, load_params
 
 INK, SECONDARY, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
@@ -26,6 +32,8 @@ COLUMNS = {
     "speed_dps": "Speed (°/s)",
     "accel_dps2": "Acceleration (°/s²)",
     "payload_g": "Payload (g)",
+    "tilt_deg": "Tilt (°)",
+    "payload_offset_mm": "Off balance (mm)",
     "friction_mnm": "Friction (mN·m)",
     "gravity_mnm": "Gravity load (mN·m)",
     "with_cogging_mnm": "To start with cogging (mN·m)",
@@ -34,11 +42,21 @@ COLUMNS = {
     "error_deg": "Largest error (°)",
     "top_speed_dps": "Top speed (°/s)",
     "motor_torque_mnm": "Motor torque (mN·m)",
+    "fine_travel_deg": "Fine travel used (°)",
+    "coil_torque_mnm": "Steady coil torque (mN·m)",
 }
 
 
 # Enough digits that a near miss never looks equal to its limit.
-DECIMALS = {"jitter_deg": 4, "roll_deg": 4, "error_deg": 3, "friction_mnm": 3, "gravity_mnm": 2}
+DECIMALS = {
+    "jitter_deg": 4,
+    "roll_deg": 4,
+    "error_deg": 3,
+    "friction_mnm": 3,
+    "gravity_mnm": 2,
+    "fine_travel_deg": 3,
+    "coil_torque_mnm": 2,
+}
 
 
 def _tests(params: TurretParams, fine_locked: bool) -> dict:
@@ -47,13 +65,14 @@ def _tests(params: TurretParams, fine_locked: bool) -> dict:
         "T1": (partial(t1_starting_friction, params), "Starting friction", "friction_mnm", params.friction_limit_nm * 1000),
         "T2": (partial(t2_slow_sweeps, params, fine_locked), "Jitter in slow sweeps", "jitter_deg", params.jitter_limit_deg),
         "T3": (partial(t3_darts, params, fine_locked), "Largest error in sudden darts", "error_deg", params.dart_error_limit_deg),
+        "T4": (partial(t4_imbalance, params, fine_locked), "Jitter when off balance", "jitter_deg", params.jitter_limit_deg),
     }
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run the turret's mechanics tests.")
-    parser.add_argument("--tests", default="T1,T2,T3", help="comma-separated, such as T1,T2")
-    parser.add_argument("--fine", choices=["locked"], default="locked", help="state of the fine stage")
+    parser.add_argument("--tests", default="T1,T2,T3,T4", help="comma-separated, such as T1,T2")
+    parser.add_argument("--fine", choices=["locked", "active"], default="active", help="state of the fine stage")
     parser.add_argument("--params", type=Path, default=DEFAULT_PATH, help="parameter file to test")
     parser.add_argument("--out", type=Path, required=True, help="folder for the results")
     options = parser.parse_args(argv)
@@ -132,6 +151,8 @@ def _unit(key: str) -> str:
 
 def _label(case: dict) -> str:
     """Such as 'Tilt, 10°/s' or 'Pan, 600°/s² to 240°/s, 400 g'."""
+    if "payload_offset_mm" in case:
+        return f"Tilted {case['tilt_deg']}°, {case['payload_offset_mm']:g} mm off".replace("-", "−")
     speed = f"{case['speed_dps']}°/s" if "speed_dps" in case else ""
     if "accel_dps2" in case:
         speed = f"{case['accel_dps2']}°/s² to {speed}"

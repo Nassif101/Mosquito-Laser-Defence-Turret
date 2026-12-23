@@ -29,6 +29,10 @@ DART_START_S = 0.3
 DART_AFTER_S = 0.15
 DART_START_DEG = {"pan": 0.0, "tilt": -20.0}
 
+IMBALANCE_TILTS_DEG = (-20, 0, 55)
+IMBALANCE_OFFSETS_MM = (0, 0.2, 0.5, 1.0)
+IMBALANCE_PAN_DPS = 10
+
 PUSH_STEP_S = 5e-4
 PUSH_RATE_NM_S = 0.02e-3
 PUSH_RATE_WITH_COGGING_NM_S = 0.1e-3
@@ -90,6 +94,7 @@ def t2_slow_sweeps(params: TurretParams, fine_locked: bool) -> list[Result]:
         measured = {
             "jitter_deg": jitter,
             "roll_deg": max(float(abs(t.roll_deg).max()) for t in traces),
+            **_fine_travel(traces, fine_locked),
         }
         passed = jitter < params.jitter_limit_deg and not any(t.fine_on_stop for t in traces)
         results.append(Result("T2", {"axis": axis, "speed_dps": speed}, measured, passed))
@@ -120,6 +125,7 @@ def t3_darts(params: TurretParams, fine_locked: bool) -> list[Result]:
             "error_deg": error,
             "top_speed_dps": top_speed,
             "motor_torque_mnm": max(_milli(abs(t.torque_nm[:, AXES.index(axis)]).max()) for t in traces),
+            **_fine_travel(traces, fine_locked),
         }
         passed = (
             error < params.dart_error_limit_deg
@@ -128,6 +134,40 @@ def t3_darts(params: TurretParams, fine_locked: bool) -> list[Result]:
         )
         results.append(Result("T3", case, measured, passed))
     return results
+
+
+def t4_imbalance(params: TurretParams, fine_locked: bool) -> list[Result]:
+    """Offsets beyond the balance limit are only recorded, to show what they cost."""
+    params = _off_balance(params)
+    cases = [(tilt, offset) for tilt in IMBALANCE_TILTS_DEG for offset in IMBALANCE_OFFSETS_MM]
+    start = -IMBALANCE_PAN_DPS * SWEEP_S / 2
+    runs = _run_all(
+        _Job(
+            params.with_changes(payload_offset_m=(offset / 1000, 0, 0)),
+            partial(sweep, "pan", IMBALANCE_PAN_DPS, start_deg=start, other_deg=tilt),
+            SWEEP_S,
+            fine_locked,
+            seed,
+        )
+        for tilt, offset in cases
+        for seed in SEEDS
+    )
+    results = []
+    for (tilt, offset), traces in zip(cases, runs):
+        jitter = max(t.jitter_deg() for t in traces)
+        measured = {"jitter_deg": jitter, **_fine_travel(traces, fine_locked)}
+        if not fine_locked:
+            # The average over the run, so sensor noise does not hide the steady effort.
+            measured["coil_torque_mnm"] = max(_milli(abs(t.torque_nm[1000:, 3].mean())) for t in traces)
+        passed = jitter < params.jitter_limit_deg and not any(t.fine_on_stop for t in traces)
+        within_limit = offset / 1000 <= params.payload_balance_m
+        case = {"axis": "pan", "tilt_deg": tilt, "payload_offset_mm": offset}
+        results.append(Result("T4", case, measured, passed if within_limit else None))
+    return results
+
+
+def _fine_travel(traces: list[Trace], fine_locked: bool) -> dict:
+    return {} if fine_locked else {"fine_travel_deg": max(t.fine_travel_deg() for t in traces)}
 
 
 def _off_balance(params: TurretParams) -> TurretParams:

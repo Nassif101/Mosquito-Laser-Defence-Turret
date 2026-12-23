@@ -76,7 +76,7 @@ Each YAML entry has `value`, `unit` and `basis` (copied from the design's parame
 | `pan_range_deg`, `tilt_range_deg`, `fine_range_deg` | [-135, 135], [-30, 60], [-3, 3] |
 | `flexure_stiffness`, `flexure_damping_ratio` | 0.142 N·m/rad, 0.02 |
 | `coarse_torque_limit_nm`, `fine_torque_limit_nm` | 0.060, 0.020 |
-| `coarse_bandwidth_hz`, `fine_bandwidth_hz`, `velocity_filter_hz` | 20, 30, 200 |
+| `coarse_bandwidth_hz`, `fine_bandwidth_hz`, `velocity_filter_hz` | 20, 30, 100 |
 | `bearing_friction_nm`, `coarse_cable_drag_nm`, `fine_cable_drag_nm` | 0.13e-3, 0.2e-3, 0.5e-3 |
 | `friction_breakaway_deg` | 0.05 |
 | `cogging_nm`, `cogging_cycles` | 5e-3, 264 |

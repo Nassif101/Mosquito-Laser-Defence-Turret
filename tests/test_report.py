@@ -41,3 +41,10 @@ def test_a_near_miss_does_not_look_like_the_limit(tmp_path):
     _write_summary(path, {"T2": [Result("T2", case, measured, False)]}, _tests(load_params(), True), "locked")
     assert "| 0.0303 |" in path.read_text()
     assert "jitter: 0.03°." in path.read_text()
+
+
+def test_report_covers_the_fine_stage(tmp_path):
+    assert main(["--tests", "T3", "--fine", "active", "--out", str(tmp_path)]) == 0
+    summary = (tmp_path / "summary.md").read_text()
+    assert "Fine stage: **active**" in summary and "Fine travel used" in summary
+    assert (tmp_path / "t3.png").exists()

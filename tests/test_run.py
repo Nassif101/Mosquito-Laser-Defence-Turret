@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from control.motions import hold, sweep
+from control.motions import dart, hold, sweep
 from models.common.params import load_params
 from simulation.run import SimulationUnstable, run
 
@@ -51,3 +51,43 @@ def test_unstable_run_raises():
     params = PARAMS.with_changes(flexure_stiffness=1e6, payload_offset_m=[0.001, 0, 0])
     with pytest.raises(SimulationUnstable):
         run(params, hold(), 0.2, fine_locked=False)
+
+
+@pytest.mark.parametrize("axis", ["pan", "tilt"])
+def test_fine_stage_reduces_jitter(axis):
+    assert sweep_jitter(axis, fine_locked=False) < 0.010
+
+
+def test_fine_stage_fixes_tilt():
+    assert sweep_jitter("tilt", fine_locked=False) < sweep_jitter("tilt") / 3
+
+
+def test_fine_stage_corrects_when_looking_up():
+    motion = sweep("pan", 10, start_deg=-15, other_deg=55)
+    assert run(PARAMS, motion, 3.0, fine_locked=False).jitter_deg() < 0.010
+
+
+HEAVY = PARAMS.with_changes(payload_mass_kg=0.4)
+HARD_DART = dart("pan", 2000, 120)
+HARD_DART_S = 0.3 + 120 / 2000 + 0.15
+
+
+def test_hard_dart():
+    locked = run(HEAVY, HARD_DART, HARD_DART_S)
+    active = run(HEAVY, HARD_DART, HARD_DART_S, fine_locked=False)
+    assert active.max_error_deg() < locked.max_error_deg() / 5
+    assert 1 < active.fine_travel_deg() < 2
+    assert not active.fine_on_stop
+    assert locked.fine_travel_deg() == 0
+
+
+def test_stop_contact_is_flagged():
+    tight = HEAVY.with_changes(fine_range_deg=[-0.2, 0.2])
+    assert run(tight, HARD_DART, HARD_DART_S, fine_locked=False).fine_on_stop
+
+
+def test_fine_stage_does_not_change_the_main_sensors():
+    """Locked and active runs see the same encoder noise, so comparing them is fair."""
+    params = PARAMS.with_changes(cogging_nm=0, fine_cable_drag_nm=0)
+    locked, active = (run(params, hold(), 0.001, fine_locked=x) for x in (True, False))
+    assert locked.torque_nm[0, :2] == pytest.approx(active.torque_nm[0, :2], rel=0.05)

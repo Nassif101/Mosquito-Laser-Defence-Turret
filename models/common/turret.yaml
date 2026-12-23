@@ -32,7 +32,7 @@ coarse_torque_limit_nm: {value: 0.060, unit: N m, basis: Low end of listed ratin
 fine_torque_limit_nm:   {value: 0.020, unit: N m, basis: Covers the fastest dart}
 coarse_bandwidth_hz:    {value: 20, unit: Hz, basis: ASSUMED}
 fine_bandwidth_hz:      {value: 30, unit: Hz, basis: ASSUMED}
-velocity_filter_hz:     {value: 200, unit: Hz, basis: ASSUMED}
+velocity_filter_hz:     {value: 100, unit: Hz, basis: "ASSUMED. At 200, sensor noise made the motors buzz"}
 cogging_nm:             {value: 5.0e-3, unit: N m, basis: ASSUMED. No published figure found}
 cogging_cycles:         {value: 264, unit: cycles per turn, basis: "Motor with 24 slots and 22 poles"}
 
