@@ -48,3 +48,59 @@ def test_report_covers_the_fine_stage(tmp_path):
     summary = (tmp_path / "summary.md").read_text()
     assert "Fine stage: **active**" in summary and "Fine travel used" in summary
     assert (tmp_path / "t3.png").exists()
+
+
+STAGES = ("locked", "active")
+
+
+def made_up(test: str) -> list[Result]:
+    """Results shaped like the real ones, without running the simulation."""
+    if test == "T5":
+        return [
+            Result("T5", {"shake": kind, "frequency_hz": hertz, "fine_stage": stage}, {name: 0.5}, None)
+            for kind, name in (("sideways", "deg_per_ms2"), ("yaw", "camera_per_mount"), ("pitch", "camera_per_mount"))
+            for hertz in (1, 10, 100)
+            for stage in STAGES
+        ]
+    if test == "T6":
+        return [
+            Result("T6", {"fine_stage": stage, "axis": axis, "change": change}, measured, None)
+            for stage in STAGES
+            for axis in ("pan", "tilt")
+            for change, measured in (
+                ("Cogging 0", {"jitter_deg": 0.01}),
+                ("Harsh mix", {"jitter_deg": 0.05}),
+                ("Cogging limit", {"cogging_limit_mnm": 9.5 if stage == "locked" else None}),
+            )
+        ]
+    names = ("pan_jitter_deg", "tilt_jitter_deg", "pan_error_deg", "tilt_error_deg")
+    return [
+        Result(
+            "T7",
+            {"cogging_mnm": cogging, "bandwidth_hz": hertz, "fine_stage": stage},
+            {**dict.fromkeys(names, 0.02), "cases_passed": "19 of 20"},
+            None,
+        )
+        for cogging in (0, 5.0)
+        for hertz in (10, 20)
+        for stage in STAGES
+    ]
+
+
+@pytest.mark.parametrize("test", ["T5", "T6", "T7"])
+def test_recorded_tests_get_a_table_and_a_chart(test, tmp_path):
+    results, tests = made_up(test), _tests(load_params(), False)
+    _write_summary(tmp_path / "summary.md", {test: results}, tests, "active")
+    summary = (tmp_path / "summary.md").read_text()
+    assert "Recorded only" in summary and "0 of 0" not in summary and "None" not in summary
+    tests[test].plot(tmp_path / "chart.png", results)
+    assert (tmp_path / "chart.png").stat().st_size > 5000
+
+
+def test_a_cogging_limit_that_was_never_reached_says_so(tmp_path):
+    _write_summary(tmp_path / "summary.md", {"T6": made_up("T6")}, _tests(load_params(), False), "active")
+    assert "none found" in (tmp_path / "summary.md").read_text()
+
+
+def test_everything_can_be_run():
+    assert list(_tests(load_params(), False)) == ["T1", "T2", "T3", "T4", "T5", "T6", "T7"]

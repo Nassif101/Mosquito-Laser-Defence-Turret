@@ -2,7 +2,7 @@
 
 A simulation-first mechatronics research project to design, validate, and integrate a two-axis camera tracking platform capable of autonomously following small, fast-moving objects. Mosquito-scale targets motivate the perception and motion challenges, but the primary outcome is a reproducible, safe, non-weaponized demonstration of closed-loop visual tracking.
 
-> **Project status:** Architecture and research plan. No validated mechanical or tracking implementation yet.
+> **Project status:** The turret mechanism has passed its first mechanics tests in simulation, using estimated weights and motor data. See the [design and results](docs/turret-mechanism-design.md). There is no CAD model, tracking or hardware yet.
 >
 > **Scope boundary:** Development focuses on mechanical design, sensing, state estimation, and non-hazardous motion control. No autonomous firing, high-power laser aiming, or target-engagement subsystem is part of the development plan. A possible final demonstrator uses a camera-tracked coded cube and a Class 1/2 low-power visible reference spot with controlled conditions, or an entirely virtual marker.
 
@@ -15,6 +15,23 @@ A simulation-first mechatronics research project to design, validate, and integr
 5. Keep the design modular enough for optional future hardware-in-the-loop validation.
 
 **Success criterion:** The integrated simulator autonomously maintains a small moving object within a camera region of interest and reports tracking quality, latency, motion smoothness, and failure modes across a benchmark suite. Numerical performance thresholds will be established from requirements and baseline experiments rather than guessed in advance.
+
+## Run the turret tests
+
+Needs Python 3.11 or newer.
+
+```bash
+pip install -r requirements.txt
+python -m evaluation.report --out evaluation/results/stage1   # all seven tests, about a minute
+python -m pytest                                              # checks the code itself
+```
+
+Every physical value is in [models/common/turret.yaml](models/common/turret.yaml). To try another design, copy that file, change it and pass it with `--params`. To see the turret, write a model file and open it in MuJoCo's viewer:
+
+```bash
+python -m models.mujoco.build --out turret.xml
+python -m mujoco.viewer --mjcf=turret.xml
+```
 
 ## Development philosophy
 
@@ -106,12 +123,12 @@ Do not assume that CAD import preserves friction, actuator physics, collision fi
 └── docs/                      # Requirements, architecture, decisions, validation
 ```
 
-Directories are **planned**, not yet implemented.
+`cad/`, `models/simscape/`, `perception/` and `datasets/` are planned and do not exist yet.
 
 ## Development milestones
 
 - [x] Establish simulation-first, subsystem-based project scope.
-- [ ] Document requirements, metrics, coordinate frames, and parameter assumptions.
+- [x] Document requirements, metrics, coordinate frames, and parameter assumptions.
 - [ ] Build the first parametric camera-only pan-tilt Inventor assembly.
 - [ ] Validate mass properties, assembly limits, and rigid-body model exchange.
 - [ ] Establish basic dynamics test scenarios in Simscape and MuJoCo.

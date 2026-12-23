@@ -1,4 +1,4 @@
-"""The mechanics tests from docs/turret-mechanism-design.md."""
+"""Tests T1 to T4 from docs/turret-mechanism-design.md, which are judged against limits."""
 
 import math
 from collections.abc import Iterable
@@ -8,16 +8,17 @@ from functools import partial
 
 import mujoco
 
-from control.motions import Motion, dart, sweep
+from control.motions import dart, sweep
 from models.common.params import TurretParams
 from models.mujoco.build import build_model
 from simulation.effects import Drag, cogging
-from simulation.run import Trace, run
+from simulation.run import Shake, Trace, run
 
 AXES = ("pan", "tilt")
 SEEDS = (1, 2, 3, 4, 5)
 
 SWEEP_SPEEDS_DPS = (5, 10, 20)
+SWEEPS = [(axis, speed) for axis in AXES for speed in SWEEP_SPEEDS_DPS]
 SWEEP_S = 3.0
 
 # (acceleration in deg/s2, top speed in deg/s)
@@ -50,18 +51,19 @@ class Result:
 
 
 @dataclass(frozen=True)
-class _Job:
+class Job:
     """One simulation run, described so it can be sent to another process."""
 
     params: TurretParams
     motion: partial
     duration_s: float
     fine_locked: bool
-    seed: int
+    seed: int = 1
+    shake: Shake | None = None
 
 
 def t1_starting_friction(params: TurretParams) -> list[Result]:
-    params = _off_balance(params)
+    params = off_balance(params)
     smooth = params.with_changes(cogging_nm=0)
     pushes = [(smooth, axis, PUSH_RATE_NM_S) for axis in AXES]
     pushes += [(params, axis, PUSH_RATE_WITH_COGGING_NM_S) for axis in AXES]
@@ -71,78 +73,95 @@ def t1_starting_friction(params: TurretParams) -> list[Result]:
     results = []
     for axis, (friction, gravity), (with_cogging, _) in zip(AXES, found[:2], found[2:]):
         measured = {
-            "friction_mnm": _milli(friction),
-            "gravity_mnm": _milli(gravity),
-            "with_cogging_mnm": _milli(with_cogging),
+            "friction_mnm": milli(friction),
+            "gravity_mnm": milli(gravity),
+            "with_cogging_mnm": milli(with_cogging),
         }
         passed = friction is not None and friction <= params.friction_limit_nm
         results.append(Result("T1", {"axis": axis}, measured, passed))
     return results
 
 
-def t2_slow_sweeps(params: TurretParams, fine_locked: bool) -> list[Result]:
-    params = _off_balance(params)
-    cases = [(axis, speed) for axis in AXES for speed in SWEEP_SPEEDS_DPS]
-    runs = _run_all(
-        _Job(params, partial(sweep, axis, speed, start_deg=-speed * SWEEP_S / 2), SWEEP_S, fine_locked, seed)
-        for axis, speed in cases
-        for seed in SEEDS
-    )
+def t2_slow_sweeps(params: TurretParams, fine_locked: bool, seeds=SEEDS) -> list[Result]:
+    return judge_sweeps(params, fine_locked, run_all(sweep_jobs(params, fine_locked, seeds)), len(seeds))
+
+
+def sweep_jobs(params: TurretParams, fine_locked: bool, seeds) -> list[Job]:
+    params = off_balance(params)
+    return [
+        Job(params, partial(sweep, axis, speed, start_deg=-speed * SWEEP_S / 2), SWEEP_S, fine_locked, seed)
+        for axis, speed in SWEEPS
+        for seed in seeds
+    ]
+
+
+def judge_sweeps(params: TurretParams, fine_locked: bool, traces: list[Trace], seeds: int) -> list[Result]:
     results = []
-    for (axis, speed), traces in zip(cases, runs):
-        jitter = max(t.jitter_deg() for t in traces)
+    for (axis, speed), runs in zip(SWEEPS, in_groups(traces, seeds), strict=True):
+        jitter = max(t.jitter_deg() for t in runs)
         measured = {
             "jitter_deg": jitter,
-            "roll_deg": max(float(abs(t.roll_deg).max()) for t in traces),
-            **_fine_travel(traces, fine_locked),
+            "roll_deg": max(float(abs(t.roll_deg).max()) for t in runs),
+            **_fine_travel(runs, fine_locked),
         }
-        passed = jitter < params.jitter_limit_deg and not any(t.fine_on_stop for t in traces)
+        passed = jitter < params.jitter_limit_deg and not any(t.fine_on_stop for t in runs)
         results.append(Result("T2", {"axis": axis, "speed_dps": speed}, measured, passed))
     return results
 
 
-def t3_darts(params: TurretParams, fine_locked: bool) -> list[Result]:
-    params = _off_balance(params)
-    masses = (params.payload_mass_kg, params.heavy_payload_mass_kg)
-    cases = [(axis, *move, mass) for axis in AXES for move in DARTS[axis] for mass in masses]
-    runs = _run_all(
-        _Job(
+def t3_darts(params: TurretParams, fine_locked: bool, seeds=SEEDS) -> list[Result]:
+    return judge_darts(params, fine_locked, run_all(dart_jobs(params, fine_locked, seeds)), len(seeds))
+
+
+def dart_jobs(params: TurretParams, fine_locked: bool, seeds) -> list[Job]:
+    params = off_balance(params)
+    return [
+        Job(
             params.with_changes(payload_mass_kg=mass),
             partial(dart, axis, accel, speed, start_deg=DART_START_DEG[axis], start_s=DART_START_S),
             DART_START_S + speed / accel + DART_AFTER_S,
             fine_locked,
             seed,
         )
-        for axis, accel, speed, mass in cases
-        for seed in SEEDS
-    )
+        for axis, accel, speed, mass in _dart_cases(params)
+        for seed in seeds
+    ]
+
+
+def judge_darts(params: TurretParams, fine_locked: bool, traces: list[Trace], seeds: int) -> list[Result]:
     results = []
-    for (axis, accel, speed, mass), traces in zip(cases, runs):
-        case = {"axis": axis, "accel_dps2": accel, "speed_dps": speed, "payload_g": round(mass * 1000)}
-        error = max(t.max_error_deg() for t in traces)
-        top_speed = min(float(t.joint_rate_dps[:, AXES.index(axis)].max()) for t in traces)
+    for (axis, accel, speed, mass), runs in zip(_dart_cases(params), in_groups(traces, seeds), strict=True):
+        column = AXES.index(axis)
+        error = max(t.max_error_deg() for t in runs)
+        top_speed = min(float(t.joint_rate_dps[:, column].max()) for t in runs)
         measured = {
             "error_deg": error,
             "top_speed_dps": top_speed,
-            "motor_torque_mnm": max(_milli(abs(t.torque_nm[:, AXES.index(axis)]).max()) for t in traces),
-            **_fine_travel(traces, fine_locked),
+            "motor_torque_mnm": max(milli(abs(t.torque_nm[:, column]).max()) for t in runs),
+            **_fine_travel(runs, fine_locked),
         }
         passed = (
             error < params.dart_error_limit_deg
             and top_speed >= 0.99 * speed
-            and not any(t.fine_on_stop for t in traces)
+            and not any(t.fine_on_stop for t in runs)
         )
+        case = {"axis": axis, "accel_dps2": accel, "speed_dps": speed, "payload_g": round(mass * 1000)}
         results.append(Result("T3", case, measured, passed))
     return results
 
 
+def _dart_cases(params: TurretParams) -> list[tuple]:
+    masses = (params.payload_mass_kg, params.heavy_payload_mass_kg)
+    return [(axis, *move, mass) for axis in AXES for move in DARTS[axis] for mass in masses]
+
+
 def t4_imbalance(params: TurretParams, fine_locked: bool) -> list[Result]:
     """Offsets beyond the balance limit are only recorded, to show what they cost."""
-    params = _off_balance(params)
+    params = off_balance(params)
     cases = [(tilt, offset) for tilt in IMBALANCE_TILTS_DEG for offset in IMBALANCE_OFFSETS_MM]
     start = -IMBALANCE_PAN_DPS * SWEEP_S / 2
-    runs = _run_all(
-        _Job(
+    traces = run_all(
+        Job(
             params.with_changes(payload_offset_m=(offset / 1000, 0, 0)),
             partial(sweep, "pan", IMBALANCE_PAN_DPS, start_deg=start, other_deg=tilt),
             SWEEP_S,
@@ -153,13 +172,13 @@ def t4_imbalance(params: TurretParams, fine_locked: bool) -> list[Result]:
         for seed in SEEDS
     )
     results = []
-    for (tilt, offset), traces in zip(cases, runs):
-        jitter = max(t.jitter_deg() for t in traces)
-        measured = {"jitter_deg": jitter, **_fine_travel(traces, fine_locked)}
+    for (tilt, offset), runs in zip(cases, in_groups(traces, len(SEEDS)), strict=True):
+        jitter = max(t.jitter_deg() for t in runs)
+        measured = {"jitter_deg": jitter, **_fine_travel(runs, fine_locked)}
         if not fine_locked:
             # The average over the run, so sensor noise does not hide the steady effort.
-            measured["coil_torque_mnm"] = max(_milli(abs(t.torque_nm[1000:, 3].mean())) for t in traces)
-        passed = jitter < params.jitter_limit_deg and not any(t.fine_on_stop for t in traces)
+            measured["coil_torque_mnm"] = max(milli(abs(t.torque_nm[1000:, 3].mean())) for t in runs)
+        passed = jitter < params.jitter_limit_deg and not any(t.fine_on_stop for t in runs)
         within_limit = offset / 1000 <= params.payload_balance_m
         case = {"axis": "pan", "tilt_deg": tilt, "payload_offset_mm": offset}
         results.append(Result("T4", case, measured, passed if within_limit else None))
@@ -170,7 +189,7 @@ def _fine_travel(traces: list[Trace], fine_locked: bool) -> dict:
     return {} if fine_locked else {"fine_travel_deg": max(t.fine_travel_deg() for t in traces)}
 
 
-def _off_balance(params: TurretParams) -> TurretParams:
+def off_balance(params: TurretParams) -> TurretParams:
     """The worst balance the design allows."""
     return params.with_changes(
         payload_offset_m=(params.payload_balance_m, 0, 0),
@@ -178,16 +197,18 @@ def _off_balance(params: TurretParams) -> TurretParams:
     )
 
 
-def _run_all(jobs: Iterable[_Job]) -> list[list[Trace]]:
-    """Runs every job in parallel, and groups the results by case, one per seed."""
+def run_all(jobs: Iterable[Job]) -> list[Trace]:
+    """Runs every job, several at a time, and returns the results in the same order."""
     with ProcessPoolExecutor() as pool:
-        traces = list(pool.map(_run_job, jobs))
-    return [traces[i : i + len(SEEDS)] for i in range(0, len(traces), len(SEEDS))]
+        return list(pool.map(_run_job, jobs))
 
 
-def _run_job(job: _Job) -> Trace:
-    motion: Motion = job.motion()
-    return run(job.params, motion, job.duration_s, fine_locked=job.fine_locked, seed=job.seed)
+def in_groups(items: list, size: int) -> list[list]:
+    return [items[i : i + size] for i in range(0, len(items), size)]
+
+
+def _run_job(job: Job) -> Trace:
+    return run(job.params, job.motion(), job.duration_s, job.fine_locked, job.seed, job.shake)
 
 
 def _starting_torque(params: TurretParams, axis: str, push_rate: float) -> tuple[float | None, float | None]:
@@ -223,5 +244,5 @@ def _push(params: TurretParams, axis: str, push_rate: float) -> float | None:
     return torque
 
 
-def _milli(value: float | None) -> float | None:
+def milli(value: float | None) -> float | None:
     return None if value is None else float(value) * 1000

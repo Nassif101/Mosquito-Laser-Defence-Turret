@@ -3,7 +3,7 @@
 import pytest
 
 from evaluation.mechanics import t2_slow_sweeps, t3_darts, t4_imbalance
-from evaluation.report import _plot, _tests, _write_summary
+from evaluation.report import _tests, _write_summary
 from models.common.params import load_params
 
 PARAMS = load_params()
@@ -48,5 +48,5 @@ def test_t4_can_be_reported(imbalance, tmp_path):
     _write_summary(tmp_path / "summary.md", {"T4": imbalance}, _tests(PARAMS, False), "active")
     summary = (tmp_path / "summary.md").read_text()
     assert "6 of 6 passed" in summary and "recorded" in summary
-    _plot(tmp_path / "t4.png", imbalance, "Jitter when off balance", "jitter_deg", 0.03)
+    _tests(PARAMS, False)["T4"].plot(tmp_path / "t4.png", imbalance)
     assert (tmp_path / "t4.png").stat().st_size > 5000

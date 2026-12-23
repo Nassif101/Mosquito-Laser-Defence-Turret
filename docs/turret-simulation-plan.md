@@ -47,8 +47,10 @@
 | `simulation/run.py` | Closed-loop run of one motion |
 | `control/pid.py`, `control/motions.py` | Axis controller, and the commanded motions |
 | `evaluation/metrics.py` | Pointing error and jitter |
-| `evaluation/mechanics.py` | Tests T1 to T7 |
+| `evaluation/mechanics.py` | Tests T1 to T4, judged against limits |
+| `evaluation/studies.py` | Tests T5 to T7, recorded only |
 | `evaluation/report.py` | Command that runs tests and writes results |
+| `evaluation/plots.py`, `wording.py` | Charts, and the names and units used in them |
 | `tests/test_*.py` | One test file per module above |
 
 ---
@@ -306,7 +308,7 @@ Test details:
 | `test_fast_rocking_is_filtered` | 100 Hz yaw rocking: ratio below 0.5 |
 | `test_balanced_turret_ignores_sideways_shaking` | 10 Hz sideways: below 0.002° per m/s² |
 | `test_t6_finds_cogging_limit` | Locked limits: pan between 8 and 13 mN·m, tilt between 3 and 5 mN·m |
-| `test_t7_covers_all_combinations` | Every stage, cogging and bandwidth combination appears once per T2 and T3 case |
+| `test_t7_covers_all_combinations` | Every stage, cogging and bandwidth combination appears once, holding its worst T2 and T3 results |
 
 - [ ] **Step 2:** Run the new tests. Expected: FAIL.
 - [ ] **Step 3:** Implement.

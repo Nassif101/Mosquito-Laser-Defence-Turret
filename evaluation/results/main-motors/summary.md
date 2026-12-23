@@ -1,6 +1,6 @@
 # Mechanics test results
 
-Fine stage: **locked**. Values used: [parameters.yaml](parameters.yaml).
+Fine stage: **locked**, except where a test compares both states. Values used: [parameters.yaml](parameters.yaml).
 
 ## T1: Starting friction
 

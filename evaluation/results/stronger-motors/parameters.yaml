@@ -1,0 +1,93 @@
+payload_mass_kg:
+  value: 0.2
+payload_size_m:
+  value:
+  - 0.1
+  - 0.05
+  - 0.05
+payload_offset_m:
+  value:
+  - 0.0
+  - 0.0
+  - 0.0
+ring_mass_kg:
+  value: 0.06
+ring_inertia:
+  value: 6.0e-05
+cradle_mass_kg:
+  value: 0.1
+cradle_inertia:
+  value: 0.00034
+cradle_offset_m:
+  value:
+  - 0.0
+  - 0.0
+  - 0.0
+fork_mass_kg:
+  value: 0.19
+fork_inertia:
+  value: 0.0011
+pan_range_deg:
+  value:
+  - -135
+  - 135
+tilt_range_deg:
+  value:
+  - -30
+  - 60
+fine_range_deg:
+  value:
+  - -3
+  - 3
+pan_speed_dps:
+  value: 240
+tilt_speed_dps:
+  value: 120
+flexure_stiffness:
+  value: 0.142
+flexure_damping_ratio:
+  value: 0.02
+coarse_torque_limit_nm:
+  value: 0.12
+fine_torque_limit_nm:
+  value: 0.02
+coarse_bandwidth_hz:
+  value: 30
+fine_bandwidth_hz:
+  value: 30
+velocity_filter_hz:
+  value: 100
+cogging_nm:
+  value: 0.005
+cogging_cycles:
+  value: 264
+bearing_friction_nm:
+  value: 0.00013
+coarse_cable_drag_nm:
+  value: 0.0002
+fine_cable_drag_nm:
+  value: 0.0005
+friction_breakaway_deg:
+  value: 0.05
+encoder_bits:
+  value: 21
+encoder_noise_deg:
+  value: 0.003
+encoder_error_deg:
+  value: 0.07
+encoder_error_cycles:
+  value: 2
+fine_sensor_noise_deg:
+  value: 0.002
+jitter_limit_deg:
+  value: 0.03
+friction_limit_nm:
+  value: 0.0005
+dart_error_limit_deg:
+  value: 0.1
+heavy_payload_mass_kg:
+  value: 0.4
+payload_balance_m:
+  value: 0.0002
+cradle_balance_m:
+  value: 0.0005

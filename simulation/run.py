@@ -25,6 +25,40 @@ _BLOWN_UP = (
 )
 
 
+@dataclass(frozen=True)
+class Shake:
+    """Steady shaking of whatever the turret is mounted on.
+
+    "sideways" slides the mount left and right, with the amplitude in m/s2.
+    "yaw" and "pitch" rock it about the pan and tilt axes, with the amplitude in degrees.
+    """
+
+    kind: str
+    amplitude: float
+    frequency_hz: float
+
+    def __post_init__(self):
+        if self.kind not in ("sideways", "yaw", "pitch"):
+            raise ValueError(f"unknown shake {self.kind!r}; choose sideways, yaw or pitch")
+
+    def wave(self, time_s: float) -> float:
+        return self.amplitude * math.sin(2 * math.pi * self.frequency_hz * time_s)
+
+    def mount_rotation(self, time_s: float) -> np.ndarray:
+        """Turns directions seen from the mount into directions seen from the garden."""
+        if self.kind == "sideways":
+            return np.eye(3)
+        angle = math.radians(self.wave(time_s))
+        c, s = math.cos(angle), math.sin(angle)
+        if self.kind == "yaw":
+            return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+        return np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]])
+
+    def angular_acceleration(self, time_s: float) -> float:
+        """Of the mount, in rad/s2. Only for rocking."""
+        return -math.radians(self.wave(time_s)) * (2 * math.pi * self.frequency_hz) ** 2
+
+
 class SimulationUnstable(RuntimeError):
     """The physics blew up, so the results would be meaningless."""
 
@@ -59,8 +93,11 @@ def run(
     duration_s: float,
     fine_locked: bool = True,
     seed: int = 1,
+    shake: Shake | None = None,
 ) -> Trace:
     _check_travel(params, motion, duration_s)
+    if shake and shake.kind == "pitch":
+        _check_facing_forwards(motion, duration_s)
     model = build_model(params, fine_locked)
     data = mujoco.MjData(model)
     joints = model.nv
@@ -86,6 +123,12 @@ def run(
     drags = [Drag(coarse_drag, breakaway) for _ in range(2)]
     drags += [Drag(params.fine_cable_drag_nm, breakaway) for _ in range(joints - 2)]
 
+    push = np.zeros(joints)
+    rocking_axis = np.zeros(joints)
+    if shake:
+        rocking_axis[1 if shake.kind == "pitch" else 0] = 1
+        mujoco.mj_forward(model, data)
+
     torque = np.zeros(joints)
     samples = []
     for step in range(round(duration_s / PHYSICS_STEP_S)):
@@ -106,6 +149,14 @@ def run(
             data.qfrc_applied[i] = torque[i] + drags[i].step(data.qvel[i], PHYSICS_STEP_S)
         for i in range(2):
             data.qfrc_applied[i] += cogging(data.qpos[i], params)
+        if shake:
+            # The simulation rides along with the mount, so the shaking appears as a push.
+            now = step * PHYSICS_STEP_S
+            if shake.kind == "sideways":
+                model.opt.gravity[1] = -shake.wave(now)
+            else:
+                mujoco.mj_mulM(model, data, push, rocking_axis)
+                data.qfrc_applied -= push * shake.angular_acceleration(now)
         mujoco.mj_step(model, data)
 
         if (step + 1) % STEPS_PER_SAMPLE == 0:
@@ -113,7 +164,10 @@ def run(
             if any(data.warning[w].number for w in _BLOWN_UP):
                 raise SimulationUnstable(f"the simulation blew up before {time_s:.3f} s")
             mujoco.mj_kinematics(model, data)  # the camera direction otherwise lags one step
-            error = pointing_error(camera_rotation(model, data), motion(time_s))
+            camera = camera_rotation(model, data)
+            if shake:
+                camera = shake.mount_rotation(time_s) @ camera
+            error = pointing_error(camera, motion(time_s))
             samples.append([time_s, *error, *np.degrees(data.qpos), *np.degrees(data.qvel), *torque])
 
     table = np.array(samples)
@@ -155,3 +209,9 @@ def _check_travel(params: TurretParams, motion: Motion, duration_s: float) -> No
                 f"{axis} motion runs from {min(angles):.1f} to {max(angles):.1f} degrees, "
                 f"but its travel is {low} to {high}"
             )
+
+
+def _check_facing_forwards(motion: Motion, duration_s: float) -> None:
+    """Pitch rocking is only modelled where the tilt axis lines up with the mount's."""
+    if any(motion(t).pan != 0 for t in np.linspace(0, duration_s, 100)):
+        raise ValueError("pitch rocking needs the pan command to stay at zero")

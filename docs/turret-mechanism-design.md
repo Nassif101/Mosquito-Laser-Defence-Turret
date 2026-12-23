@@ -1,6 +1,6 @@
 # Turret mechanism: requirements and design
 
-**Status:** approved for simulation stage 1, following the [simulation plan](turret-simulation-plan.md). Nothing here has been built or fully simulated yet.
+**Status:** simulation stage 1 is complete, following the [simulation plan](turret-simulation-plan.md). The design meets its limits in simulation, but several inputs are still guesses. Nothing has been built.
 
 This covers only the turret's mechanics. Motion planning, mosquito detection and tracking come later.
 
@@ -30,7 +30,7 @@ The first goal is not a physical build. It is a simulated mechanism that we can 
 
 ## Requirements
 
-The numbers are starting values for simulation. They will be revised once there are test results.
+The numbers are starting values. Stage 1 gave no reason to change them.
 
 | # | Requirement | Starting value |
 |---|---|---|
@@ -94,6 +94,7 @@ These are estimates to be replaced by CAD values or datasheets.
 | Coarse motor torque | 60 mN·m peak | Low end of listed ratings for a typical gimbal motor |
 | Coarse controller speed | 20 Hz bandwidth, no cogging compensation | **Assumed.** Also tested at 10 and 30 Hz |
 | Fine controller speed | 30 Hz bandwidth | **Assumed** |
+| Smoothing of measured speed | 100 Hz filter | **Assumed.** At 200 Hz, sensor noise made the motors buzz |
 | Bearing starting torque | 0.13 mN·m per pair | Upper limit for quarter-inch instrument bearings at a 400 g load |
 | Cogging | 5 mN·m, 264 cycles per turn, tested from 0 to 20 | **Assumed.** No published figure found |
 | Cable drag on each coarse axis | 0.2 mN·m | **Assumed** |
@@ -108,48 +109,48 @@ These are estimates to be replaced by CAD values or datasheets.
 - `fine_yaw` and `fine_pitch` use the same directions, measured from the cradle.
 - All axes are zero when the camera looks level along X.
 
-## What a quick check showed
+## Results of simulation stage 1
 
-A throwaway one-axis model was run with the parameters above and 0.5 mN·m of friction. It ignores parts bending, bearing wobble, controller delay and interaction between axes. Read it as "worth pursuing", not as proof.
+With the fine stage active, every judged test passes. The full tables are in [evaluation/results/stage1](../evaluation/results/stage1/summary.md), and the main motors alone are in [main-motors](../evaluation/results/main-motors/summary.md).
 
-**Largest jitter in slow sweeps (5, 10 and 20°/s)**
-
-| Coarse controller | Cogging | Fine stage locked | Fine stage active |
+| Worst result | Limit | Main motors only | With fine stage |
 |---|---|---|---|
-| 10 Hz | 5 mN·m | 0.057° | 0.006° |
-| 20 Hz | 5 mN·m | 0.014° | 0.005° |
-| 20 Hz | 20 mN·m | 0.057° | 0.007° |
+| T1 starting friction | 0.5 mN·m | 0.36 mN·m | Same motors |
+| T2 jitter, pan | 0.03° | 0.015° | 0.006° |
+| T2 jitter, tilt | 0.03° | **0.038°, fails** | 0.007° |
+| T3 dart error, pan | 0.1° | **0.99°, fails** | 0.080° |
+| T3 dart error, tilt | 0.1° | 0.091° | 0.080° |
+| T4 jitter when off balance | 0.03° | Not run | 0.006° |
 
-**Largest error in sudden darts from rest, 20 Hz coarse controller**
-
-| Dart | Locked | Active | Fine travel used |
-|---|---|---|---|
-| 286°/s² up to 57°/s (5 m/s² at 1 m) | 0.02° | 0.01° | 0.02° |
-| 600°/s² up to 120°/s | 0.03° | 0.02° | 0.03° |
-| 2000°/s² up to 120°/s | 0.52° | 0.04° | 0.58° |
-| Same, 400 g payload | 1.22° | 0.06° | 1.50° |
+T1 mostly confirms that the simulation gives back the friction put into it.
 
 What this means for the design:
 
-1. **On pan, a good coarse stage may be enough for slow sweeps.** With a 20 Hz controller it meets R7 alone until cogging passes about 10 mN·m. With a 10 Hz controller, the limit is about 3 mN·m. Tilt is different, as the trial below shows.
-2. **The fine stage helps most in hard darts,** where the coarse motor runs out of torque. It also gives margin against cogging and a slower controller.
-3. **The encoder matters as much as the bearings.** The AS5048A often fitted to gimbal motors is rated at 0.06° rms noise and ±0.8° error. No controller settings tried with it met R7, even with the fine stage active.
-4. **Balance is critical.** Without correction from the coils, 1 mm of imbalance makes the fine stage sag by about 0.8°.
-5. **Slow turning can excite the flexures.** At about 5°/s, cogging repeats about 4 times a second, close to the fine stage's natural frequency. The controller or added damping must suppress this.
-6. **Looking up reduces what fine yaw can fix.** At 60° of tilt, part of any pan error becomes rotation of the image, which this fine stage cannot correct. It does not move the centre of the view.
+1. **Cogging matters far more than friction.** Halving or tripling the friction hardly changed any jitter result. A separate check that wove 3° back and forth agreed. The planned bearings are good enough, so effort belongs in low-cogging motors.
+2. **The fine stage works, and it forgives bad guesses.** Jitter stays below 0.015° even with 20 mN·m of cogging, stiff cables, triple friction and a 400 g payload together. Alone, the main motors reach the limit at about 11 mN·m of cogging on pan and 4 on tilt.
+3. **The fine stage may not be necessary.** See the next section.
+4. **Nothing in the turret stops the mount's own rocking.** Below 4 Hz the camera moves as much as the wall or post does. Between 10 and 40 Hz it can move up to 1.4 times as much, with or without the fine stage. The sensors only measure relative to the mount, so they cannot see this.
+5. **Balance is easier than expected.** At 1 mm off balance, the coils work steadily at 2 of their 20 mN·m and jitter does not change. R9 still saves power and heat.
+6. **The encoder matters.** An earlier one-axis check found that the AS5048A often fitted to gimbal motors is too noisy to meet R7 at any controller setting tried.
 
-### What a four-axis trial added
+### A simpler turret could be enough
 
-A throwaway MuJoCo model with all four axes was run while writing the simulation plan. The planned tests will replace these numbers.
+A trial gave the main motors twice the torque (120 mN·m) and a 30 Hz controller, with the fine stage locked. It [passed all 20 sweeps and darts](../evaluation/results/stronger-motors/summary.md).
 
-| Largest jitter in slow sweeps, 5 mN·m of cogging | Fine stage locked | Fine stage active |
+| | Two axes, stronger motors | Four axes, with fine stage |
 |---|---|---|
-| Pan | 0.015° | 0.005° |
-| Tilt | **0.038°, over the limit** | 0.006° |
+| Worst jitter | 0.017°, or about 0.024° once the fine stage's weight is removed | 0.007° |
+| Cogging it tolerates on tilt | Between 5 and 8 mN·m | More than 20 mN·m |
+| Parts | Two motors | Two motors, flexures, coils, magnets and two more sensors |
 
-- **Tilt needs the fine stage more than pan does.** It has about a third of pan's inertia, so the same cogging disturbs it more. Alone, it meets R7 only below about 4 mN·m of cogging.
-- **The hardest dart is borderline with a 400 g payload.** The error ranged from 0.09° to 0.13° over six runs with different sensor noise, against T3's limit of 0.1°.
-- **The turret cannot feel its own mount move.** Every sensor measures relative to the mount, so slow rocking of the wall or post reaches the camera in full, with or without the fine stage. Rocking at about 20 Hz is amplified by 1.3. This makes a stiff mount, a motion sensor on the payload, or correction from the camera image necessary later.
+The assumed cogging is 5 mN·m, so the simpler turret passes only if that guess is about right. A stronger motor may also cog more. Tilt peaked at 62 mN·m, so only pan really needs the extra torque.
+
+### What the simulation leaves out
+
+- Parts are perfectly rigid. Real ones bend, and that may limit how fast the controllers can be.
+- Controllers react after at most 0.4 ms. Real electronics may add more delay.
+- Bearings do not wobble.
+- Cogging, cable drag, controller speeds and most weights are estimates.
 
 ## Mechanics tests
 
@@ -157,9 +158,9 @@ A throwaway MuJoCo model with all four axes was run while writing the simulation
 |---|---|---|
 | T1 Starting friction | Balances gravity, then slowly raises torque on each coarse axis until it moves, once in each direction | R8 is met |
 | T2 Slow sweeps | Turns each coarse axis at 5, 10 and 20°/s | R7 is met |
-| T3 Darts | Repeats the three darts above at 200 g and 400 g, plus a pan run at 600°/s² up to 240°/s | R6 is reached, the fine stage stays off its stops, and the error stays below 0.1° in every run |
+| T3 Darts | Darts from rest at 286°/s² to 57°/s (5 m/s² at 1 m), 600°/s² to 120°/s and 2000°/s² to 120°/s, at 200 g and 400 g. Adds a pan run at 600°/s² to 240°/s | R6 is reached, the fine stage stays off its stops, and the error stays below 0.1° in every run |
 | T4 Imbalance | Shifts the payload by 0 to 1 mm at several tilt angles | R7 is met within the limits in R9 |
-| T5 Vibration | Shakes the mount from 1 to 100 Hz | Recorded only. The limit is set from the results |
+| T5 Vibration | Shakes the mount from 1 to 100 Hz while holding still | Recorded only |
 | T6 Variation | Repeats T2 with changed cogging, cable drag, payload and 0.5 to 3 times the friction | The limits of R7 are mapped |
 | T7 Stage comparison | Repeats T2 and T3 with the fine stage locked, with cogging set to zero, and with 10, 20 and 30 Hz coarse controllers | Recorded. Shows whether the fine stage is worth its complexity |
 
@@ -190,8 +191,10 @@ Air bearings were ruled out because they need a constant clean air supply. Gears
 ## Open questions
 
 1. **Flexure style.** Crossed steel strips are cheap and easy to change. A one-piece machined flexure has no clamps to slip or misalign, but every change means a new part. Both are modelled the same way, as a hinge with stiffness and damping, so this does not hold up the simulation. Proposal: strips first.
-2. **Mount movement.** Should the payload carry a small motion sensor (gyro) so the turret can cancel rocking of the wall or post? Proposal: decide after T5.
+2. **Mount movement.** T5 shows that the turret cannot cancel rocking of the wall or post by itself. Proposal: require a stiff mount, and add a small motion sensor (gyro) to the payload when motion control is designed.
 3. **Payload.** No camera or lens has been chosen, so 200 g and 100 × 50 × 50 mm stay as assumptions. The 400 g tests cover a heavier choice.
+
+4. **Two axes or four.** The simpler turret passes only if cogging is about 5 mN·m or less on tilt. Proposal: draw the two-axis version first, with room for the fine stage, and decide once a real motor's cogging is known.
 
 ## Left to the builder
 
