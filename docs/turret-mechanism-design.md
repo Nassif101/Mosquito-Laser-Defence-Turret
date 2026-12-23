@@ -1,6 +1,6 @@
 # Turret mechanism: requirements and design
 
-**Status:** draft for review. Nothing here has been built or fully simulated yet.
+**Status:** approved for simulation stage 1, following the [simulation plan](turret-simulation-plan.md). Nothing here has been built or fully simulated yet.
 
 This covers only the turret's mechanics. Motion planning, mosquito detection and tracking come later.
 
@@ -131,18 +131,31 @@ A throwaway one-axis model was run with the parameters above and 0.5 mN·m of fr
 
 What this means for the design:
 
-1. **A good coarse stage may be enough for slow sweeps.** With a 20 Hz controller it meets R7 alone until cogging passes about 10 mN·m. With a 10 Hz controller, the limit is about 3 mN·m.
+1. **On pan, a good coarse stage may be enough for slow sweeps.** With a 20 Hz controller it meets R7 alone until cogging passes about 10 mN·m. With a 10 Hz controller, the limit is about 3 mN·m. Tilt is different, as the trial below shows.
 2. **The fine stage helps most in hard darts,** where the coarse motor runs out of torque. It also gives margin against cogging and a slower controller.
 3. **The encoder matters as much as the bearings.** The AS5048A often fitted to gimbal motors is rated at 0.06° rms noise and ±0.8° error. No controller settings tried with it met R7, even with the fine stage active.
 4. **Balance is critical.** Without correction from the coils, 1 mm of imbalance makes the fine stage sag by about 0.8°.
 5. **Slow turning can excite the flexures.** At about 5°/s, cogging repeats about 4 times a second, close to the fine stage's natural frequency. The controller or added damping must suppress this.
 6. **Looking up reduces what fine yaw can fix.** At 60° of tilt, part of any pan error becomes rotation of the image, which this fine stage cannot correct. It does not move the centre of the view.
 
+### What a four-axis trial added
+
+A throwaway MuJoCo model with all four axes was run while writing the simulation plan. The planned tests will replace these numbers.
+
+| Largest jitter in slow sweeps, 5 mN·m of cogging | Fine stage locked | Fine stage active |
+|---|---|---|
+| Pan | 0.015° | 0.005° |
+| Tilt | **0.038°, over the limit** | 0.006° |
+
+- **Tilt needs the fine stage more than pan does.** It has about a third of pan's inertia, so the same cogging disturbs it more. Alone, it meets R7 only below about 4 mN·m of cogging.
+- **The hardest dart is borderline with a 400 g payload.** The error ranged from 0.09° to 0.13° over six runs with different sensor noise, against T3's limit of 0.1°.
+- **The turret cannot feel its own mount move.** Every sensor measures relative to the mount, so slow rocking of the wall or post reaches the camera in full, with or without the fine stage. Rocking at about 20 Hz is amplified by 1.3. This makes a stiff mount, a motion sensor on the payload, or correction from the camera image necessary later.
+
 ## Mechanics tests
 
 | Test | What it does | Passes when |
 |---|---|---|
-| T1 Starting friction | Slowly raises torque on each coarse axis until it moves, in both directions, to separate friction from gravity | R8 is met |
+| T1 Starting friction | Balances gravity, then slowly raises torque on each coarse axis until it moves, once in each direction | R8 is met |
 | T2 Slow sweeps | Turns each coarse axis at 5, 10 and 20°/s | R7 is met |
 | T3 Darts | Repeats the three darts above at 200 g and 400 g, plus a pan run at 600°/s² up to 240°/s | R6 is reached, the fine stage stays off its stops, and the error stays below 0.1° in every run |
 | T4 Imbalance | Shifts the payload by 0 to 1 mm at several tilt angles | R7 is met within the limits in R9 |
@@ -158,7 +171,7 @@ The rigid-body model cannot show parts bending. A separate structural check in I
 
 One parameter file feeds every model, so results stay comparable.
 
-**Stage 1, open tools.** Python and MuJoCo with simple shapes, covering T1 to T7. The coarse stage is tested first with the fine stage locked, and then the fine stage is released. MuJoCo softens dry friction, so T1 and T2 are also checked against a one-axis model with an explicit friction law.
+**Stage 1, open tools.** Python and MuJoCo with simple shapes, covering T1 to T7. The coarse stage is tested first with the fine stage locked, and then the fine stage is released. MuJoCo softens dry friction, so Python applies friction, cogging and cable drag as explicit torques instead. A separate one-axis model without MuJoCo checks the result.
 
 **Stage 2, on a computer with Inventor and MATLAB.** Inventor supplies real masses and inertias and runs the structural check. Simscape repeats T1 to T3 as a cross-check. The Simscape link supports Inventor only up to 2021. A newer version needs a STEP export with the joints entered by hand.
 
@@ -177,7 +190,8 @@ Air bearings were ruled out because they need a constant clean air supply. Gears
 ## Open questions
 
 1. **Flexure style.** Crossed steel strips are cheap and easy to change. A one-piece machined flexure has no clamps to slip or misalign, but every change means a new part. Both are modelled the same way, as a hinge with stiffness and damping, so this does not hold up the simulation. Proposal: strips first.
-2. **Payload.** No camera or lens has been chosen, so 200 g and 100 × 50 × 50 mm stay as assumptions. The 400 g tests cover a heavier choice.
+2. **Mount movement.** Should the payload carry a small motion sensor (gyro) so the turret can cancel rocking of the wall or post? Proposal: decide after T5.
+3. **Payload.** No camera or lens has been chosen, so 200 g and 100 × 50 × 50 mm stay as assumptions. The 400 g tests cover a heavier choice.
 
 ## Left to the builder
 
