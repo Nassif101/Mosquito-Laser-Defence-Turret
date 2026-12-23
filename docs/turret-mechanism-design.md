@@ -39,7 +39,7 @@ The numbers are starting values for simulation. They will be revised once there 
 | R3 | Working distance | 1 to 5 m |
 | R4 | Coarse travel | Pan ±135°, tilt −30° to +60° |
 | R5 | Fine travel | ±3° on both fine axes, with hard stops |
-| R6 | Top speed | 120°/s on pan and tilt (see open question 1) |
+| R6 | Top speed | 240°/s on pan, 120°/s on tilt |
 | R7 | Smoothness | Line-of-sight jitter below 0.03° while turning at 5 to 20°/s |
 | R8 | Starting friction | At most 0.5 mN·m of friction on each coarse axis, cable included. Cogging and gravity are measured separately. No sliding contact in the fine stage |
 | R9 | Balance | Payload within 0.2 mm of the fine axes. Tilting assembly within 0.5 mm of the tilt axis |
@@ -48,6 +48,8 @@ The numbers are starting values for simulation. They will be revised once there 
 | R12 | Buildable | Standard bearings, motors and sensors, spring-steel strip, and ordinary CNC or 3D-printed parts |
 
 **Where 0.03° comes from:** it is one pixel on the original camera (3.45 µm pixels) with its 6 mm lens.
+
+**Why pan is faster than tilt:** looking up at 60°, the pan axis must turn twice as fast to follow the same mosquito, about 115°/s for 1 m/s at 1 m. The 240°/s limit keeps a margin of about two.
 
 **How jitter is measured:** take the direction the camera points, compare it with the commanded motion at steady speed, and remove the best straight line over each 0.5 s. The largest leftover is the jitter. Slower drift is left for camera tracking to correct later. Rotation about the camera's own axis is recorded separately.
 
@@ -142,7 +144,7 @@ What this means for the design:
 |---|---|---|
 | T1 Starting friction | Slowly raises torque on each coarse axis until it moves, in both directions, to separate friction from gravity | R8 is met |
 | T2 Slow sweeps | Turns each coarse axis at 5, 10 and 20°/s | R7 is met |
-| T3 Darts | Repeats the three darts above at 200 g and 400 g | The fine stage stays off its stops, and the error stays below 0.1° in every dart |
+| T3 Darts | Repeats the three darts above at 200 g and 400 g, plus a pan run at 600°/s² up to 240°/s | R6 is reached, the fine stage stays off its stops, and the error stays below 0.1° in every run |
 | T4 Imbalance | Shifts the payload by 0 to 1 mm at several tilt angles | R7 is met within the limits in R9 |
 | T5 Vibration | Shakes the mount from 1 to 100 Hz | Recorded only. The limit is set from the results |
 | T6 Variation | Repeats T2 with changed cogging, cable drag, payload and 0.5 to 3 times the friction | The limits of R7 are mapped |
@@ -174,9 +176,8 @@ Air bearings were ruled out because they need a constant clean air supply. Gears
 
 ## Open questions
 
-1. **Pan speed.** Looking up at 60°, the pan axis must turn twice as fast to follow the same mosquito: about 115°/s for 1 m/s at 1 m. That leaves almost no margin at 120°/s. Proposal: raise the pan limit to 240°/s.
-2. **Flexure style.** Crossed steel strips are cheap and easy to change. A one-piece machined flexure has fewer parts and holds alignment better, but costs more to revise. Proposal: strips first.
-3. **Payload.** The 200 g and 100 × 50 × 50 mm figures are guesses. A chosen camera and lens would replace them.
+1. **Flexure style.** Crossed steel strips are cheap and easy to change. A one-piece machined flexure has no clamps to slip or misalign, but every change means a new part. Both are modelled the same way, as a hinge with stiffness and damping, so this does not hold up the simulation. Proposal: strips first.
+2. **Payload.** No camera or lens has been chosen, so 200 g and 100 × 50 × 50 mm stay as assumptions. The 400 g tests cover a heavier choice.
 
 ## Left to the builder
 
