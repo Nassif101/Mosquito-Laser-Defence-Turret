@@ -2,7 +2,7 @@
 
 A simulation-first mechatronics research project to design, validate, and integrate a two-axis camera tracking platform capable of autonomously following small, fast-moving objects. Mosquito-scale targets motivate the perception and motion challenges, but the primary outcome is a reproducible, safe, non-weaponized demonstration of closed-loop visual tracking.
 
-> **Project status:** The turret mechanism has been through its first mechanics tests in simulation, using estimated weights and motor data. It turns smoothly enough, but does not yet pass every sudden dart. See the [design and results](docs/turret-mechanism-design.md). There is no CAD model, tracking or hardware yet.
+> **Project status:** The turret mechanism has been through its first mechanics tests in simulation, using estimated weights and motor data. It turns smoothly enough, but does not yet pass every sudden dart. See the [design and results](docs/turret-mechanism-design.md) and the [next steps](docs/next-steps.md). There is no CAD model, tracking or hardware yet.
 >
 > **Scope boundary:** Development focuses on mechanical design, sensing, state estimation, and non-hazardous motion control. No autonomous firing, high-power laser aiming, or target-engagement subsystem is part of the development plan. A possible final demonstrator uses a camera-tracked coded cube and a Class 1/2 low-power visible reference spot with controlled conditions, or an entirely virtual marker.
 
@@ -18,7 +18,7 @@ A simulation-first mechatronics research project to design, validate, and integr
 
 ## Run the turret tests
 
-Needs Python 3.11 or newer.
+Needs Python 3.12 or newer.
 
 ```bash
 pip install -r requirements.txt

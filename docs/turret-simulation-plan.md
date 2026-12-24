@@ -6,7 +6,7 @@
 
 **Architecture:** One parameter file feeds a MuJoCo model of the moving parts. Python adds friction, cogging, cable drag, sensor error and simple controllers, runs each test and scores the result. The coarse stage is finished and reported first, with the fine stage locked.
 
-**Tech Stack:** Python 3.11 or newer, MuJoCo 4.2.0, NumPy, SciPy, Matplotlib, PyYAML, pytest.
+**Tech Stack:** Python 3.12 or newer, MuJoCo 4.2.0, NumPy, SciPy, Matplotlib, PyYAML, pytest.
 
 **Spec:** [turret-mechanism-design.md](turret-mechanism-design.md)
 

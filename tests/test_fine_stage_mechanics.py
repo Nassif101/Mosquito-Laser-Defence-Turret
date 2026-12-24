@@ -46,7 +46,7 @@ def test_t4_shows_the_coils_working_harder_when_off_balance(imbalance):
 
 def test_t4_can_be_reported(imbalance, tmp_path):
     _write_summary(tmp_path / "summary.md", {"T4": imbalance}, _tests(PARAMS, False), "active")
-    summary = (tmp_path / "summary.md").read_text()
+    summary = (tmp_path / "summary.md").read_text(encoding="utf-8")
     assert "6 of 6 passed" in summary and "recorded" in summary
     _tests(PARAMS, False)["T4"].plot(tmp_path / "t4.png", imbalance)
     assert (tmp_path / "t4.png").stat().st_size > 5000

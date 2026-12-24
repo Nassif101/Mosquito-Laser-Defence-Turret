@@ -128,7 +128,7 @@ def _write_summary(path: Path, results: dict[str, list[Result]], tests: dict[str
             *_table(group),
             "",
         ]
-    path.write_text("\n".join(lines))
+    path.write_text("\n".join(lines), encoding="utf-8")
 
 
 def _table(results: list[Result]) -> list[str]:

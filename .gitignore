@@ -2,3 +2,4 @@ __pycache__/
 .pytest_cache/
 .venv/
 MUJOCO_LOG.TXT
+/turret.xml
